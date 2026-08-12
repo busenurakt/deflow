@@ -198,6 +198,67 @@ h3 {
   animation: enter-up 480ms ease both;
 }
 
+.insight-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.insight-card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 106px;
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid #d8e2dd;
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgb(31 48 43 / 7%);
+  animation: enter-up 520ms ease both;
+}
+
+.insight-icon {
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: #126f60;
+  background: #e9f5f0;
+  border-radius: 8px;
+}
+
+.insight-card.warning .insight-icon {
+  color: #8a5600;
+  background: #fff1d4;
+}
+
+.insight-card.success .insight-icon {
+  color: #176347;
+  background: #daf7e9;
+}
+
+.insight-card span:not(.insight-icon) {
+  display: block;
+  margin-bottom: 4px;
+  color: #65746f;
+  font-size: 0.8rem;
+  font-weight: 850;
+}
+
+.insight-card strong {
+  display: block;
+  color: #15211e;
+  font-size: 1rem;
+}
+
+.insight-card p {
+  margin: 6px 0 0;
+  color: #687873;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
 .mini-metric,
 .api-state {
   display: grid;
@@ -281,6 +342,39 @@ h3 {
   background: #e6eee9;
   border: 1px solid #d2ded8;
   border-radius: 8px;
+}
+
+.view-toggle {
+  display: inline-flex;
+  gap: 5px;
+  padding: 5px;
+  background: #e6eee9;
+  border: 1px solid #d2ded8;
+  border-radius: 8px;
+}
+
+.view-toggle button {
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: #52635e;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.view-toggle button:hover {
+  color: #17211f;
+  background: #f3f8f5;
+  transform: translateY(-1px);
+}
+
+.view-toggle button.active {
+  color: #126f60;
+  background: #ffffff;
+  box-shadow: 0 8px 18px rgb(24 40 35 / 12%);
 }
 
 .search-field,
@@ -409,6 +503,10 @@ h3 {
   gap: 15px;
 }
 
+.product-grid.list {
+  grid-template-columns: 1fr;
+}
+
 .product-card {
   position: relative;
   display: grid;
@@ -419,6 +517,13 @@ h3 {
   animation: enter-up 420ms ease both;
   animation-delay: var(--delay);
   transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.product-card.list {
+  grid-template-columns: 220px minmax(0, 1fr) minmax(240px, 320px);
+  min-height: 132px;
+  align-items: center;
+  gap: 18px;
 }
 
 .product-card::before {
@@ -497,11 +602,19 @@ h3 {
   margin: 20px 0 22px;
 }
 
+.product-card.list .product-title {
+  margin: 0;
+}
+
 .product-title p {
   margin-bottom: 0;
   color: #15221f;
   font-size: 1.38rem;
   font-weight: 950;
+}
+
+.product-card.list .stock-panel {
+  align-self: stretch;
 }
 
 .stock-panel {
@@ -591,6 +704,40 @@ h3 {
   display: grid;
   gap: 8px;
   padding: 16px;
+}
+
+.field-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-title svg {
+  color: #126f60;
+}
+
+.suggestion-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.suggestion-row button {
+  min-height: 32px;
+  padding: 0 10px;
+  color: #3d4d48;
+  background: #f3f8f5;
+  border: 1px solid #d5e1dc;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.suggestion-row button:hover {
+  color: #126f60;
+  background: #e7f4ef;
+  transform: translateY(-1px);
 }
 
 .line-items,
@@ -742,6 +889,27 @@ h3 {
   padding: 10px 0 14px;
   color: #5f6f69;
   border-bottom: 1px solid #dce5e0;
+}
+
+.summary-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 850;
+}
+
+.summary-alert.success {
+  color: #15583f;
+  background: #daf7e9;
+}
+
+.summary-alert.warning {
+  color: #7a3c00;
+  background: #fff3d7;
 }
 
 .summary-line {
@@ -900,6 +1068,7 @@ h3 {
 
 @media (max-width: 980px) {
   .overview-strip,
+  .insight-strip,
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -943,7 +1112,12 @@ h3 {
   }
 
   .overview-strip,
+  .insight-strip,
   .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .product-card.list {
     grid-template-columns: 1fr;
   }
 

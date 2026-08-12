@@ -5,10 +5,10 @@ import {
   Boxes,
   CheckCircle2,
   Circle,
-  Clock3,
+  LayoutGrid,
+  List,
   Minus,
   Package,
-  PackageCheck,
   PackageSearch,
   Plus,
   ReceiptText,
@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
+  UserRound,
   WalletCards
 } from "lucide-react";
 
@@ -44,6 +45,8 @@ const stockFilters = [
   { key: "critical", label: "Kritik" },
   { key: "healthy", label: "Rahat" }
 ];
+
+const customerSuggestions = ["Example Customer", "Kurumsal Müşteri", "Perakende Müşteri"];
 
 async function fetchJson(path, options) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -166,19 +169,45 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
   const productStats = calculateProductStats(snapshot.products);
   const revenue = snapshot.orders.reduce((sum, order) => sum + order.totalAmount, 0);
   const unitsSold = snapshot.orders.reduce((sum, order) => sum + order.totalQuantity, 0);
+  const criticalProducts = snapshot.products.filter((product) => product.stockQuantity <= 10);
+  const latestOrder = snapshot.orders[0];
 
   return (
-    <section className="overview-strip" aria-label="Genel özet">
-      <MiniMetric Icon={Package} label="Ürün" value={productStats.productCount} />
-      <MiniMetric Icon={Boxes} label="Stok" value={productStats.totalStock} />
-      <MiniMetric Icon={ReceiptText} label="Sipariş" value={snapshot.orders.length} />
-      <MiniMetric Icon={TrendingUp} label="Satılan adet" value={unitsSold} />
-      <MiniMetric Icon={WalletCards} label="Ciro" value={currencyFormatter.format(revenue)} />
-      <div className={`api-state ${snapshot.status}`}>
-        {snapshot.status === "error" ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
-        <span>{snapshot.status === "error" ? snapshot.error : "API aktif"}</span>
-      </div>
-    </section>
+    <>
+      <section className="overview-strip" aria-label="Genel özet">
+        <MiniMetric Icon={Package} label="Ürün" value={productStats.productCount} />
+        <MiniMetric Icon={Boxes} label="Stok" value={productStats.totalStock} />
+        <MiniMetric Icon={ReceiptText} label="Sipariş" value={snapshot.orders.length} />
+        <MiniMetric Icon={TrendingUp} label="Satılan adet" value={unitsSold} />
+        <MiniMetric Icon={WalletCards} label="Ciro" value={currencyFormatter.format(revenue)} />
+        <div className={`api-state ${snapshot.status}`}>
+          {snapshot.status === "error" ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+          <span>{snapshot.status === "error" ? snapshot.error : "API aktif"}</span>
+        </div>
+      </section>
+
+      <section className="insight-strip" aria-label="Operasyon içgörüleri">
+        <InsightCard
+          Icon={AlertTriangle}
+          label="Stok alarmı"
+          tone={criticalProducts.length ? "warning" : "success"}
+          value={criticalProducts.length ? `${criticalProducts.length} ürün kritik` : "Risk yok"}
+          detail={criticalProducts.length ? criticalProducts.map((product) => product.stockCode).join(", ") : "Tüm ürünler satışa uygun seviyede."}
+        />
+        <InsightCard
+          Icon={ReceiptText}
+          label="Son sipariş"
+          value={latestOrder ? `#${latestOrder.id} - ${latestOrder.customerName}` : "Henüz kayıt yok"}
+          detail={latestOrder ? dateFormatter.format(new Date(latestOrder.createdAtUtc)) : "İlk sipariş oluşturulduğunda burada görünür."}
+        />
+        <InsightCard
+          Icon={TrendingUp}
+          label="Sepet performansı"
+          value={snapshot.orders.length ? currencyFormatter.format(revenue / snapshot.orders.length) : currencyFormatter.format(0)}
+          detail="Ortalama sipariş tutarı"
+        />
+      </section>
+    </>
   );
 }
 
@@ -186,6 +215,7 @@ function ProductList({ version }) {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("name");
   const [stockFilter, setStockFilter] = useState("all");
+  const [viewMode, setViewMode] = useState("grid");
   const [products, setProducts] = useState([]);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
@@ -222,7 +252,7 @@ function ProductList({ version }) {
         if (stockFilter === "healthy") return product.stockQuantity > 10;
         return true;
       })
-      .toSorted((first, second) => {
+      .sort((first, second) => {
         if (sortBy === "price-desc") return second.price - first.price;
         if (sortBy === "stock-asc") return first.stockQuantity - second.stockQuantity;
         return first.name.localeCompare(second.name);
@@ -266,6 +296,14 @@ function ProductList({ version }) {
             </button>
           ))}
         </div>
+        <div className="view-toggle" aria-label="Görünüm seçimi">
+          <button className={viewMode === "grid" ? "active" : ""} onClick={() => setViewMode("grid")} type="button" title="Kart görünümü">
+            <LayoutGrid size={16} />
+          </button>
+          <button className={viewMode === "list" ? "active" : ""} onClick={() => setViewMode("list")} type="button" title="Liste görünümü">
+            <List size={16} />
+          </button>
+        </div>
       </div>
 
       {status === "ready" && (
@@ -279,21 +317,21 @@ function ProductList({ version }) {
 
       <StatusBlock status={status} error={error} empty={!displayedProducts.length} emptyText="Bu filtreyle eşleşen ürün bulunamadı." />
 
-      <div className="product-grid">
+      <div className={`product-grid ${viewMode}`}>
         {displayedProducts.map((product, index) => (
-          <ProductCard index={index} key={product.id} product={product} />
+          <ProductCard index={index} key={product.id} product={product} viewMode={viewMode} />
         ))}
       </div>
     </section>
   );
 }
 
-function ProductCard({ product, index }) {
+function ProductCard({ product, index, viewMode }) {
   const tone = stockTone(product.stockQuantity);
   const stockPercentage = (Math.min(product.stockQuantity, 30) / 30) * 100;
 
   return (
-    <article className={`product-card ${tone}`} style={{ "--stock-level": `${stockPercentage}%`, "--delay": `${index * 60}ms` }}>
+    <article className={`product-card ${tone} ${viewMode}`} style={{ "--stock-level": `${stockPercentage}%`, "--delay": `${index * 60}ms` }}>
       <div className="product-card-top">
         <span className="stock-code">{product.stockCode}</span>
         <span className={`stock-badge ${tone}`}>{stockLabel(product.stockQuantity)}</span>
@@ -369,6 +407,7 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
   const estimatedTotal = selectedLines.reduce((total, item) => total + item.lineTotal, 0);
   const selectedQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
   const canSubmit = customerName.trim().length >= 2 && selectedItems.length > 0 && status !== "submitting";
+  const hasCriticalSelection = selectedLines.some((line) => line.product && line.product.stockQuantity <= 10);
 
   function updateQuantity(product, value) {
     const numericValue = Number(value);
@@ -439,8 +478,18 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
       <form className="order-layout" onSubmit={submitOrder}>
         <div className="order-workspace">
           <label className="field customer-field">
-            <span>Müşteri adı</span>
+            <span className="field-title">
+              <UserRound size={16} />
+              Müşteri adı
+            </span>
             <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Örn. Example Customer" />
+            <div className="suggestion-row">
+              {customerSuggestions.map((customer) => (
+                <button key={customer} type="button" onClick={() => setCustomerName(customer)}>
+                  {customer}
+                </button>
+              ))}
+            </div>
           </label>
 
           <div className="line-items">
@@ -479,6 +528,10 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
           <div className="summary-facts">
             <span>{selectedItems.length} ürün</span>
             <span>{selectedQuantity} adet</span>
+          </div>
+          <div className={`summary-alert ${hasCriticalSelection ? "warning" : "success"}`}>
+            {hasCriticalSelection ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+            <span>{hasCriticalSelection ? "Sepette kritik stoklu ürün var." : "Sepet stok açısından uygun."}</span>
           </div>
           <div className="summary-lines">
             {selectedLines.length === 0 && <p className="muted">Henüz ürün seçilmedi.</p>}
@@ -664,6 +717,21 @@ function MiniMetric({ Icon, label, value }) {
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
+  );
+}
+
+function InsightCard({ Icon, label, value, detail, tone = "neutral" }) {
+  return (
+    <article className={`insight-card ${tone}`}>
+      <span className="insight-icon">
+        <Icon size={18} />
+      </span>
+      <div>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <p>{detail}</p>
+      </div>
+    </article>
   );
 }
 
