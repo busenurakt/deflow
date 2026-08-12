@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
+  Trash2,
   UserRound,
   WalletCards,
   X
@@ -443,6 +444,13 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
   const selectedQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
   const canSubmit = customerName.trim().length >= 2 && selectedItems.length > 0 && status !== "submitting";
   const hasCriticalSelection = selectedLines.some((line) => line.product && line.product.stockQuantity <= 10);
+  const submitLabel = status === "submitting"
+    ? "Kaydediliyor..."
+    : customerName.trim().length < 2
+      ? "Müşteri adı gerekli"
+      : selectedItems.length === 0
+        ? "Ürün seçmelisin"
+        : "Siparişi Kaydet";
 
   function updateQuantity(product, value) {
     const numericValue = Number(value);
@@ -450,7 +458,12 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
       ? Math.min(Math.max(numericValue, 0), product.stockQuantity)
       : 0;
 
-    setQuantities((current) => ({ ...current, [product.id]: safeValue === 0 ? "" : safeValue }));
+    setQuantities((current) => ({ ...current, [product.id]: safeValue }));
+  }
+
+  function clearCart() {
+    setQuantities({});
+    setMessage({ type: "", text: "" });
   }
 
   async function submitOrder(event) {
@@ -488,12 +501,15 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
 
   return (
     <section className="page-section">
-      <div className="section-header">
+      <div className="section-header order-heading">
         <div>
           <p className="eyebrow">Yeni işlem</p>
           <h2>Sipariş oluştur</h2>
         </div>
-        <div className="total-chip">{currencyFormatter.format(estimatedTotal)}</div>
+        <div className="order-live-total">
+          <span>Sepet toplamı</span>
+          <strong>{currencyFormatter.format(estimatedTotal)}</strong>
+        </div>
       </div>
 
       <div className="progress-rail" aria-label="Sipariş adımları">
@@ -512,24 +528,24 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
 
       <form className="order-layout" onSubmit={submitOrder}>
         <div className="order-workspace">
-          <label className="field customer-field">
-            <span className="field-title">
+          <section className="field customer-field">
+            <label className="field-title" htmlFor="customer-name">
               <UserRound size={16} />
               Müşteri adı
-            </span>
-            <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Örn. Example Customer" />
+            </label>
+            <input id="customer-name" value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Örn. Example Customer" />
             <div className="suggestion-row">
               {customerSuggestions.map((customer) => (
-                <button key={customer} type="button" onClick={() => setCustomerName(customer)}>
+                <button className={customerName === customer ? "active" : ""} key={customer} type="button" onClick={() => setCustomerName(customer)}>
                   {customer}
                 </button>
               ))}
             </div>
-          </label>
+          </section>
 
           <div className="line-items">
             {products.map((product, index) => {
-              const quantity = quantities[product.id] ?? "";
+              const quantity = quantities[product.id] ?? 0;
               const numericQuantity = Number(quantity || 0);
               const remainingStock = product.stockQuantity - Number(quantity || 0);
               const tone = stockTone(product.stockQuantity);
@@ -548,11 +564,11 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
                     {numericQuantity > 0 ? currencyFormatter.format(lineTotal) : "Seçilmedi"}
                   </span>
                   <div className="quantity-control">
-                    <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) - 1)} aria-label={`${product.name} azalt`}>
+                    <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) - 1)} aria-label={`${product.name} azalt`} disabled={numericQuantity === 0}>
                       <Minus size={15} />
                     </button>
                     <input type="number" min="0" max={product.stockQuantity} value={quantity} onChange={(event) => updateQuantity(product, event.target.value)} />
-                    <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) + 1)} aria-label={`${product.name} artır`}>
+                    <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) + 1)} aria-label={`${product.name} artır`} disabled={numericQuantity >= product.stockQuantity}>
                       <Plus size={15} />
                     </button>
                   </div>
@@ -582,9 +598,15 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
               </div>
             ))}
           </div>
+          {selectedItems.length > 0 && (
+            <button className="clear-cart" type="button" onClick={clearCart}>
+              <Trash2 size={16} />
+              <span>Sepeti temizle</span>
+            </button>
+          )}
           <button className="primary-action wide" type="submit" disabled={!canSubmit}>
             <ShoppingCart size={17} />
-            <span>{status === "submitting" ? "Kaydediliyor..." : "Siparişi Kaydet"}</span>
+            <span>{submitLabel}</span>
           </button>
         </aside>
       </form>

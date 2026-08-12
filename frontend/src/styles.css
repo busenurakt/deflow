@@ -312,6 +312,38 @@ h3 {
   margin-bottom: 16px;
 }
 
+.order-heading {
+  align-items: stretch;
+  padding: 18px;
+  background: linear-gradient(135deg, #ffffff 0%, #f5fbf8 100%);
+  border: 1px solid #d8e2dd;
+  border-radius: 8px;
+  box-shadow: 0 16px 38px rgb(31 48 43 / 8%);
+}
+
+.order-live-total {
+  display: grid;
+  min-width: 210px;
+  align-content: center;
+  gap: 4px;
+  padding: 12px 16px;
+  color: #7a3c00;
+  background: #fff3d7;
+  border: 1px solid #f0c36b;
+  border-radius: 8px;
+}
+
+.order-live-total span {
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.order-live-total strong {
+  color: #17201e;
+  font-size: 1.26rem;
+  font-weight: 950;
+}
+
 .catalog-controls {
   display: grid;
   grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
@@ -689,20 +721,20 @@ h3 {
 
 .order-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(310px, 400px);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 390px);
+  gap: 20px;
   align-items: start;
 }
 
 .order-workspace {
   display: grid;
-  gap: 18px;
+  gap: 14px;
 }
 
 .customer-field {
   display: grid;
-  gap: 8px;
-  padding: 16px;
+  gap: 10px;
+  padding: 18px;
 }
 
 .field-title {
@@ -733,9 +765,11 @@ h3 {
   transition: background 140ms ease, color 140ms ease, transform 140ms ease;
 }
 
-.suggestion-row button:hover {
+.suggestion-row button:hover,
+.suggestion-row button.active {
   color: #126f60;
   background: #e7f4ef;
+  border-color: #9fcfc1;
   transform: translateY(-1px);
 }
 
@@ -745,6 +779,10 @@ h3 {
 .summary-lines {
   display: grid;
   gap: 10px;
+}
+
+.line-items {
+  gap: 12px;
 }
 
 .line-item,
@@ -762,7 +800,9 @@ h3 {
 }
 
 .line-item {
-  grid-template-columns: minmax(0, 1fr) minmax(94px, auto) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, auto) auto;
+  min-height: 92px;
+  border-color: #d4dfda;
   transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease, background 140ms ease;
 }
 
@@ -786,8 +826,9 @@ h3 {
 }
 
 .line-dot {
-  width: 11px;
-  height: 38px;
+  flex: 0 0 auto;
+  width: 10px;
+  height: 46px;
   background: #126f60;
   border-radius: 999px;
 }
@@ -824,15 +865,15 @@ h3 {
 
 .quantity-control {
   display: grid;
-  grid-template-columns: 38px 78px 38px;
-  gap: 6px;
+  grid-template-columns: 40px 86px 40px;
+  gap: 7px;
   align-items: center;
 }
 
 .quantity-control button {
   display: inline-grid;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   color: #1b3832;
   background: #eef5f2;
@@ -847,9 +888,17 @@ h3 {
   transform: translateY(-1px);
 }
 
+.quantity-control button:disabled {
+  cursor: not-allowed;
+  color: #9aa9a4;
+  background: #f1f5f3;
+  opacity: 0.7;
+  transform: none;
+}
+
 .quantity-control input {
-  width: 78px;
-  height: 38px;
+  width: 86px;
+  height: 40px;
   padding: 0 8px;
   color: #17201e;
   text-align: center;
@@ -894,6 +943,28 @@ h3 {
   width: 100%;
 }
 
+.clear-cart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  color: #7a3c00;
+  background: #fff7e7;
+  border: 1px solid #efce88;
+  border-radius: 8px;
+  font-weight: 900;
+  transition: background 140ms ease, transform 140ms ease, border-color 140ms ease;
+}
+
+.clear-cart:hover {
+  background: #fff0cd;
+  border-color: #e4b856;
+  transform: translateY(-1px);
+}
+
 .total-chip {
   padding: 10px 14px;
   color: #7a3c00;
@@ -910,15 +981,20 @@ h3 {
   padding: 18px;
 }
 
+.order-summary-panel {
+  display: grid;
+  gap: 12px;
+}
+
 .summary-total {
-  margin: 9px 0 6px;
+  margin: 0;
   color: #15221f;
   font-size: 2.1rem;
   font-weight: 950;
 }
 
 .summary-facts {
-  padding: 10px 0 14px;
+  padding: 0 0 12px;
   color: #5f6f69;
   border-bottom: 1px solid #dce5e0;
 }
@@ -927,7 +1003,7 @@ h3 {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 12px 0 4px;
+  margin: 0;
   padding: 10px;
   border-radius: 8px;
   font-size: 0.84rem;
@@ -945,7 +1021,7 @@ h3 {
 }
 
 .summary-line {
-  padding: 10px 0;
+  padding: 9px 0;
   color: #3d4d48;
   border-bottom: 1px solid #eef3f0;
 }
