@@ -16,7 +16,7 @@ Basit urun listeleme, urun arama, siparis olusturma ve siparis detay goruntuleme
 Gereksinimler:
 
 - .NET 8 SDK
-- Node.js 18 veya uzeri
+- Node.js 20.19 veya uzeri
 
 Backend:
 
@@ -48,6 +48,8 @@ Testler:
 cd backend/MiniOrderApp.Tests
 dotnet test
 ```
+
+Not: Backend calisirken tekrar build veya test alirsaniz Windows dosya kilidi nedeniyle hata gorebilirsiniz. Bu durumda calisan API terminalini durdurup komutu tekrar calistirin.
 
 Veritabani uygulama ilk acildiginda migration ile olusturulur ve en az 5 ornek urun seed edilir.
 
