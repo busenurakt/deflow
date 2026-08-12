@@ -38,9 +38,10 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <div>
+        <div className="brand-block">
           <p className="eyebrow">Order Management</p>
           <h1>Mini Order App</h1>
+          <p className="subtitle">Products, stock-aware order creation, and order history in one workspace.</p>
         </div>
         <nav className="tabs" aria-label="Application views">
           <button className={activeTab === "products" ? "active" : ""} onClick={() => setActiveTab("products")}>
@@ -93,29 +94,67 @@ function ProductList({ version }) {
     };
   }, [search, version]);
 
+  const productStats = useMemo(() => {
+    const totalStock = products.reduce((sum, product) => sum + product.stockQuantity, 0);
+    const inventoryValue = products.reduce((sum, product) => sum + product.price * product.stockQuantity, 0);
+    const lowStock = products.filter((product) => product.stockQuantity <= 10).length;
+
+    return { totalStock, inventoryValue, lowStock };
+  }, [products]);
+
   return (
     <section className="page-section">
       <div className="section-header">
-        <h2>Products</h2>
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by name or stock code"
-        />
+        <div>
+          <h2>Products</h2>
+          <p className="section-note">Search inventory by product name or stock code.</p>
+        </div>
+        <label className="search-field">
+          <span>Search</span>
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Keyboard, KB-100..."
+          />
+        </label>
       </div>
+
+      {status === "ready" && (
+        <div className="stats-grid">
+          <Stat label="Products" value={products.length} />
+          <Stat label="Total stock" value={productStats.totalStock} />
+          <Stat label="Low stock" value={productStats.lowStock} tone={productStats.lowStock ? "warning" : "success"} />
+          <Stat label="Inventory value" value={currencyFormatter.format(productStats.inventoryValue)} />
+        </div>
+      )}
 
       <StatusBlock status={status} error={error} empty={!products.length} emptyText="No products found." />
 
       <div className="product-grid">
         {products.map((product) => (
-          <article className="product-card" key={product.id}>
-            <div>
+          <article
+            className="product-card"
+            key={product.id}
+            style={{ "--stock-level": `${(Math.min(product.stockQuantity, 30) / 30) * 100}%` }}
+          >
+            <div className="product-card-top">
               <span className="stock-code">{product.stockCode}</span>
-              <h3>{product.name}</h3>
+              <span className={`stock-badge ${product.stockQuantity <= 10 ? "warning" : "success"}`}>
+                {product.stockQuantity <= 10 ? "Low stock" : "Available"}
+              </span>
             </div>
-            <div className="product-meta">
-              <strong>{currencyFormatter.format(product.price)}</strong>
-              <span>{product.stockQuantity} in stock</span>
+            <div className="product-title">
+              <h3>{product.name}</h3>
+              <p>{currencyFormatter.format(product.price)}</p>
+            </div>
+            <div>
+              <div className="stock-line">
+                <span>Stock</span>
+                <strong>{product.stockQuantity}</strong>
+              </div>
+              <div className="stock-meter" aria-hidden="true">
+                <span />
+              </div>
             </div>
           </article>
         ))}
@@ -164,10 +203,29 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
       .filter((item) => item.quantity > 0);
   }, [quantities]);
 
-  const estimatedTotal = selectedItems.reduce((total, item) => {
+  const selectedLines = selectedItems.map((item) => {
     const product = products.find((entry) => entry.id === item.productId);
-    return total + (product ? product.price * item.quantity : 0);
-  }, 0);
+    return {
+      ...item,
+      product,
+      lineTotal: product ? product.price * item.quantity : 0
+    };
+  });
+
+  const estimatedTotal = selectedLines.reduce((total, item) => total + item.lineTotal, 0);
+  const selectedQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
+
+  function updateQuantity(product, value) {
+    const numericValue = Number(value);
+    const safeValue = Number.isFinite(numericValue)
+      ? Math.min(Math.max(numericValue, 0), product.stockQuantity)
+      : 0;
+
+    setQuantities((current) => ({
+      ...current,
+      [product.id]: safeValue === 0 ? "" : safeValue
+    }));
+  }
 
   async function submitOrder(event) {
     event.preventDefault();
@@ -208,50 +266,79 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
   return (
     <section className="page-section">
       <div className="section-header">
-        <h2>Create Order</h2>
+        <div>
+          <h2>Create Order</h2>
+          <p className="section-note">Quantities are validated against current stock before saving.</p>
+        </div>
         <div className="total-chip">{currencyFormatter.format(estimatedTotal)}</div>
       </div>
 
       {message.text && <p className={`message ${message.type}`}>{message.text}</p>}
       {status === "loading" && <p className="muted">Loading products...</p>}
 
-      <form className="order-form" onSubmit={submitOrder}>
-        <label className="field">
-          Customer name
-          <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
-        </label>
+      <form className="order-layout" onSubmit={submitOrder}>
+        <div className="order-workspace">
+          <label className="field">
+            Customer name
+            <input
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+              placeholder="Example Customer"
+            />
+          </label>
 
-        <div className="line-items">
-          {products.map((product) => {
-            const quantity = quantities[product.id] ?? "";
-            return (
-              <label className="line-item" key={product.id}>
-                <span>
-                  <strong>{product.name}</strong>
-                  <small>
-                    {product.stockCode} · {currencyFormatter.format(product.price)} · {product.stockQuantity} in stock
-                  </small>
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  max={product.stockQuantity}
-                  value={quantity}
-                  onChange={(event) =>
-                    setQuantities((current) => ({
-                      ...current,
-                      [product.id]: event.target.value
-                    }))
-                  }
-                />
-              </label>
-            );
-          })}
+          <div className="line-items">
+            {products.map((product) => {
+              const quantity = quantities[product.id] ?? "";
+              return (
+                <div className="line-item" key={product.id}>
+                  <div>
+                    <strong>{product.name}</strong>
+                    <small>
+                      {product.stockCode} - {currencyFormatter.format(product.price)} - {product.stockQuantity} in stock
+                    </small>
+                  </div>
+                  <div className="quantity-control">
+                    <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) - 1)} aria-label={`Decrease ${product.name}`}>
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      min="0"
+                      max={product.stockQuantity}
+                      value={quantity}
+                      onChange={(event) => updateQuantity(product, event.target.value)}
+                    />
+                    <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) + 1)} aria-label={`Increase ${product.name}`}>
+                      +
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        <button className="primary-action" type="submit" disabled={status === "submitting"}>
-          {status === "submitting" ? "Creating..." : "Create Order"}
-        </button>
+        <aside className="order-summary-panel">
+          <p className="eyebrow">Order Summary</p>
+          <div className="summary-total">{currencyFormatter.format(estimatedTotal)}</div>
+          <div className="summary-facts">
+            <span>{selectedItems.length} products</span>
+            <span>{selectedQuantity} units</span>
+          </div>
+          <div className="summary-lines">
+            {selectedLines.length === 0 && <p className="muted">No products selected.</p>}
+            {selectedLines.map((line) => (
+              <div className="summary-line" key={line.productId}>
+                <span>{line.product?.name}</span>
+                <strong>{line.quantity} x {currencyFormatter.format(line.product?.price ?? 0)}</strong>
+              </div>
+            ))}
+          </div>
+          <button className="primary-action wide" type="submit" disabled={status === "submitting"}>
+            {status === "submitting" ? "Creating..." : "Create Order"}
+          </button>
+        </aside>
       </form>
     </section>
   );
@@ -309,7 +396,10 @@ function OrderList({ version }) {
     <section className="page-section two-column">
       <div>
         <div className="section-header">
-          <h2>Orders</h2>
+          <div>
+            <h2>Orders</h2>
+            <p className="section-note">Review created orders and saved price snapshots.</p>
+          </div>
         </div>
 
         <StatusBlock status={status} error={error} empty={!orders.length} emptyText="No orders yet." />
@@ -318,7 +408,7 @@ function OrderList({ version }) {
           {orders.map((order) => (
             <button className="order-row" key={order.id} onClick={() => openOrder(order.id)}>
               <span>
-                <strong>#{order.id} · {order.customerName}</strong>
+                <strong>#{order.id} - {order.customerName}</strong>
                 <small>{new Date(order.createdAtUtc).toLocaleString("tr-TR")}</small>
               </span>
               <span>
@@ -337,7 +427,7 @@ function OrderList({ version }) {
         {selectedOrder && (
           <>
             <div className="detail-summary">
-              <strong>#{selectedOrder.id} · {selectedOrder.customerName}</strong>
+              <strong>#{selectedOrder.id} - {selectedOrder.customerName}</strong>
               <span>{currencyFormatter.format(selectedOrder.totalAmount)}</span>
             </div>
             <div className="detail-lines">
@@ -375,4 +465,13 @@ function StatusBlock({ status, error, empty, emptyText }) {
   }
 
   return null;
+}
+
+function Stat({ label, value, tone = "neutral" }) {
+  return (
+    <div className={`stat-card ${tone}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
 }
