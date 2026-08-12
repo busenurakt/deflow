@@ -5,8 +5,6 @@ import {
   Boxes,
   CheckCircle2,
   Circle,
-  LayoutGrid,
-  List,
   Minus,
   Package,
   PackageSearch,
@@ -215,7 +213,6 @@ function ProductList({ version }) {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("name");
   const [stockFilter, setStockFilter] = useState("all");
-  const [viewMode, setViewMode] = useState("grid");
   const [products, setProducts] = useState([]);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
@@ -268,41 +265,40 @@ function ProductList({ version }) {
           <p className="eyebrow">Envanter</p>
           <h2>Ürün kataloğu</h2>
         </div>
-        <div className="toolbar">
-          <label className="search-field">
+      </div>
+
+      <div className="catalog-controls">
+        <div className="control-copy">
+          <span>Listeyi daralt</span>
+          <strong>Arama ve filtreleme</strong>
+          <p>{displayedProducts.length} ürün gösteriliyor.</p>
+        </div>
+
+        <div className="control-grid">
+          <label className="search-field wide">
             <Search size={17} />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ürün adı veya stok kodu" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ürün adı veya stok kodu ara" />
           </label>
+
           <label className="select-field">
             <ArrowDownUp size={16} />
             <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-              <option value="name">Ada göre</option>
-              <option value="stock-asc">Stoka göre</option>
-              <option value="price-desc">Fiyata göre</option>
+              <option value="name">Sıralama: ada göre</option>
+              <option value="stock-asc">Sıralama: stok azdan çoğa</option>
+              <option value="price-desc">Sıralama: fiyat yüksekten düşüğe</option>
             </select>
           </label>
-        </div>
-      </div>
 
-      <div className="filter-row">
-        <span className="filter-label">
-          <SlidersHorizontal size={15} />
-          Stok filtresi
-        </span>
-        <div className="segmented">
-          {stockFilters.map((filter) => (
-            <button className={stockFilter === filter.key ? "active" : ""} key={filter.key} onClick={() => setStockFilter(filter.key)} type="button">
-              {filter.label}
-            </button>
-          ))}
-        </div>
-        <div className="view-toggle" aria-label="Görünüm seçimi">
-          <button className={viewMode === "grid" ? "active" : ""} onClick={() => setViewMode("grid")} type="button" title="Kart görünümü">
-            <LayoutGrid size={16} />
-          </button>
-          <button className={viewMode === "list" ? "active" : ""} onClick={() => setViewMode("list")} type="button" title="Liste görünümü">
-            <List size={16} />
-          </button>
+          <label className="select-field">
+            <SlidersHorizontal size={16} />
+            <select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)} aria-label="Stok filtresi">
+              {stockFilters.map((filter) => (
+                <option key={filter.key} value={filter.key}>
+                  Stok: {filter.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
@@ -317,21 +313,21 @@ function ProductList({ version }) {
 
       <StatusBlock status={status} error={error} empty={!displayedProducts.length} emptyText="Bu filtreyle eşleşen ürün bulunamadı." />
 
-      <div className={`product-grid ${viewMode}`}>
+      <div className="product-grid">
         {displayedProducts.map((product, index) => (
-          <ProductCard index={index} key={product.id} product={product} viewMode={viewMode} />
+          <ProductCard index={index} key={product.id} product={product} />
         ))}
       </div>
     </section>
   );
 }
 
-function ProductCard({ product, index, viewMode }) {
+function ProductCard({ product, index }) {
   const tone = stockTone(product.stockQuantity);
   const stockPercentage = (Math.min(product.stockQuantity, 30) / 30) * 100;
 
   return (
-    <article className={`product-card ${tone} ${viewMode}`} style={{ "--stock-level": `${stockPercentage}%`, "--delay": `${index * 60}ms` }}>
+    <article className={`product-card ${tone}`} style={{ "--stock-level": `${stockPercentage}%`, "--delay": `${index * 60}ms` }}>
       <div className="product-card-top">
         <span className="stock-code">{product.stockCode}</span>
         <span className={`stock-badge ${tone}`}>{stockLabel(product.stockQuantity)}</span>
