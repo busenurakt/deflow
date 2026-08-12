@@ -1,15 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDownUp,
   Boxes,
+  CheckCircle2,
+  Circle,
+  Clock3,
   Minus,
   Package,
+  PackageCheck,
   PackageSearch,
   Plus,
   ReceiptText,
+  RefreshCw,
   Search,
   ShoppingCart,
+  SlidersHorizontal,
   Sparkles,
+  TrendingUp,
   WalletCards
 } from "lucide-react";
 
@@ -27,8 +35,14 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
 
 const tabs = [
   { key: "products", label: "Ürünler", Icon: PackageSearch },
-  { key: "create", label: "Sipariş Oluştur", Icon: ShoppingCart },
-  { key: "orders", label: "Siparişler", Icon: ReceiptText }
+  { key: "create", label: "Sipariş", Icon: ShoppingCart },
+  { key: "orders", label: "Kayıtlar", Icon: ReceiptText }
+];
+
+const stockFilters = [
+  { key: "all", label: "Tümü" },
+  { key: "critical", label: "Kritik" },
+  { key: "healthy", label: "Rahat" }
 ];
 
 async function fetchJson(path, options) {
@@ -42,35 +56,28 @@ async function fetchJson(path, options) {
     throw new Error(problem?.detail || problem?.title || "İstek tamamlanamadı.");
   }
 
-  if (response.status === 204) {
-    return null;
-  }
-
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }
 
-function getStockTone(stockQuantity) {
-  if (stockQuantity <= 10) {
-    return "critical";
-  }
-
-  if (stockQuantity <= 20) {
-    return "watch";
-  }
-
+function stockTone(stockQuantity) {
+  if (stockQuantity <= 10) return "critical";
+  if (stockQuantity <= 20) return "watch";
   return "healthy";
 }
 
-function getStockLabel(stockQuantity) {
-  if (stockQuantity <= 10) {
-    return "Kritik stok";
-  }
+function stockLabel(stockQuantity) {
+  if (stockQuantity <= 10) return "Kritik stok";
+  if (stockQuantity <= 20) return "Takipte";
+  return "Rahat stok";
+}
 
-  if (stockQuantity <= 20) {
-    return "Takipte";
-  }
-
-  return "Güçlü stok";
+function calculateProductStats(products) {
+  return {
+    productCount: products.length,
+    totalStock: products.reduce((sum, product) => sum + product.stockQuantity, 0),
+    stockValue: products.reduce((sum, product) => sum + product.price * product.stockQuantity, 0),
+    criticalCount: products.filter((product) => product.stockQuantity <= 10).length
+  };
 }
 
 export default function App() {
@@ -78,9 +85,13 @@ export default function App() {
   const [productsVersion, setProductsVersion] = useState(0);
   const [ordersVersion, setOrdersVersion] = useState(0);
 
-  function handleOrderCreated() {
+  function refreshData() {
     setProductsVersion((version) => version + 1);
     setOrdersVersion((version) => version + 1);
+  }
+
+  function handleOrderCreated() {
+    refreshData();
     setActiveTab("orders");
   }
 
@@ -94,19 +105,27 @@ export default function App() {
             </span>
             <span>Mini Order App</span>
           </div>
-          <h1>Satış ve stok kontrol paneli</h1>
-          <p className="subtitle">Sipariş akışı, stok durumu ve geçmiş kayıtlar tek ekranda.</p>
+          <h1>Satış operasyon paneli</h1>
+          <p className="subtitle">Stok görünürlüğü, sipariş oluşturma ve geçmiş kayıtlar için uçtan uca mini yönetim ekranı.</p>
         </div>
 
-        <nav className="tabs" aria-label="Uygulama sayfaları">
-          {tabs.map(({ key, label, Icon }) => (
-            <button className={activeTab === key ? "active" : ""} key={key} onClick={() => setActiveTab(key)}>
-              <Icon size={17} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </nav>
+        <div className="top-actions">
+          <button className="ghost-action" type="button" onClick={refreshData}>
+            <RefreshCw size={16} />
+            <span>Yenile</span>
+          </button>
+          <nav className="tabs" aria-label="Uygulama sayfaları">
+            {tabs.map(({ key, label, Icon }) => (
+              <button className={activeTab === key ? "active" : ""} key={key} onClick={() => setActiveTab(key)}>
+                <Icon size={17} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
       </header>
+
+      <OverviewStrip productsVersion={productsVersion} ordersVersion={ordersVersion} />
 
       <div className="page-frame" key={activeTab}>
         {activeTab === "products" && <ProductList version={productsVersion} />}
@@ -117,8 +136,56 @@ export default function App() {
   );
 }
 
+function OverviewStrip({ productsVersion, ordersVersion }) {
+  const [snapshot, setSnapshot] = useState({ products: [], orders: [], status: "loading", error: "" });
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadOverview() {
+      setSnapshot((current) => ({ ...current, status: "loading", error: "" }));
+
+      try {
+        const [products, orders] = await Promise.all([fetchJson("/products"), fetchJson("/orders")]);
+        if (!ignore) {
+          setSnapshot({ products, orders, status: "ready", error: "" });
+        }
+      } catch (err) {
+        if (!ignore) {
+          setSnapshot({ products: [], orders: [], status: "error", error: err.message });
+        }
+      }
+    }
+
+    loadOverview();
+    return () => {
+      ignore = true;
+    };
+  }, [productsVersion, ordersVersion]);
+
+  const productStats = calculateProductStats(snapshot.products);
+  const revenue = snapshot.orders.reduce((sum, order) => sum + order.totalAmount, 0);
+  const unitsSold = snapshot.orders.reduce((sum, order) => sum + order.totalQuantity, 0);
+
+  return (
+    <section className="overview-strip" aria-label="Genel özet">
+      <MiniMetric Icon={Package} label="Ürün" value={productStats.productCount} />
+      <MiniMetric Icon={Boxes} label="Stok" value={productStats.totalStock} />
+      <MiniMetric Icon={ReceiptText} label="Sipariş" value={snapshot.orders.length} />
+      <MiniMetric Icon={TrendingUp} label="Satılan adet" value={unitsSold} />
+      <MiniMetric Icon={WalletCards} label="Ciro" value={currencyFormatter.format(revenue)} />
+      <div className={`api-state ${snapshot.status}`}>
+        {snapshot.status === "error" ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+        <span>{snapshot.status === "error" ? snapshot.error : "API aktif"}</span>
+      </div>
+    </section>
+  );
+}
+
 function ProductList({ version }) {
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState("name");
+  const [stockFilter, setStockFilter] = useState("all");
   const [products, setProducts] = useState([]);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
@@ -140,7 +207,7 @@ function ProductList({ version }) {
           setStatus("error");
         }
       }
-    }, 220);
+    }, 180);
 
     return () => {
       clearTimeout(timeoutId);
@@ -148,13 +215,21 @@ function ProductList({ version }) {
     };
   }, [search, version]);
 
-  const productStats = useMemo(() => {
-    const totalStock = products.reduce((sum, product) => sum + product.stockQuantity, 0);
-    const inventoryValue = products.reduce((sum, product) => sum + product.price * product.stockQuantity, 0);
-    const criticalStock = products.filter((product) => product.stockQuantity <= 10).length;
+  const displayedProducts = useMemo(() => {
+    return [...products]
+      .filter((product) => {
+        if (stockFilter === "critical") return product.stockQuantity <= 10;
+        if (stockFilter === "healthy") return product.stockQuantity > 10;
+        return true;
+      })
+      .toSorted((first, second) => {
+        if (sortBy === "price-desc") return second.price - first.price;
+        if (sortBy === "stock-asc") return first.stockQuantity - second.stockQuantity;
+        return first.name.localeCompare(second.name);
+      });
+  }, [products, sortBy, stockFilter]);
 
-    return { totalStock, inventoryValue, criticalStock };
-  }, [products]);
+  const stats = calculateProductStats(displayedProducts);
 
   return (
     <section className="page-section">
@@ -163,67 +238,86 @@ function ProductList({ version }) {
           <p className="eyebrow">Envanter</p>
           <h2>Ürün kataloğu</h2>
         </div>
-        <label className="search-field">
-          <Search size={17} />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Ürün adı veya stok kodu"
-          />
-        </label>
+        <div className="toolbar">
+          <label className="search-field">
+            <Search size={17} />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ürün adı veya stok kodu" />
+          </label>
+          <label className="select-field">
+            <ArrowDownUp size={16} />
+            <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+              <option value="name">Ada göre</option>
+              <option value="stock-asc">Stoka göre</option>
+              <option value="price-desc">Fiyata göre</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div className="filter-row">
+        <span className="filter-label">
+          <SlidersHorizontal size={15} />
+          Stok filtresi
+        </span>
+        <div className="segmented">
+          {stockFilters.map((filter) => (
+            <button className={stockFilter === filter.key ? "active" : ""} key={filter.key} onClick={() => setStockFilter(filter.key)} type="button">
+              {filter.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {status === "ready" && (
         <div className="stats-grid">
-          <Stat Icon={Package} label="Ürün" value={products.length} />
-          <Stat Icon={Boxes} label="Toplam stok" value={productStats.totalStock} />
-          <Stat Icon={AlertTriangle} label="Kritik stok" value={productStats.criticalStock} tone={productStats.criticalStock ? "warning" : "success"} />
-          <Stat Icon={WalletCards} label="Stok değeri" value={currencyFormatter.format(productStats.inventoryValue)} />
+          <Stat Icon={Package} label="Listelenen ürün" value={stats.productCount} />
+          <Stat Icon={Boxes} label="Toplam stok" value={stats.totalStock} />
+          <Stat Icon={AlertTriangle} label="Kritik ürün" value={stats.criticalCount} tone={stats.criticalCount ? "warning" : "success"} />
+          <Stat Icon={WalletCards} label="Stok değeri" value={currencyFormatter.format(stats.stockValue)} />
         </div>
       )}
 
-      <StatusBlock status={status} error={error} empty={!products.length} emptyText="Ürün bulunamadı." />
+      <StatusBlock status={status} error={error} empty={!displayedProducts.length} emptyText="Bu filtreyle eşleşen ürün bulunamadı." />
 
       <div className="product-grid">
-        {products.map((product, index) => {
-          const tone = getStockTone(product.stockQuantity);
-          return (
-            <article
-              className={`product-card ${tone}`}
-              key={product.id}
-              style={{
-                "--stock-level": `${(Math.min(product.stockQuantity, 30) / 30) * 100}%`,
-                "--delay": `${index * 70}ms`
-              }}
-            >
-              <div className="product-card-top">
-                <span className="stock-code">{product.stockCode}</span>
-                <span className={`stock-badge ${tone}`}>{getStockLabel(product.stockQuantity)}</span>
-              </div>
-
-              <div className="product-title">
-                <h3>{product.name}</h3>
-                <p>{currencyFormatter.format(product.price)}</p>
-              </div>
-
-              <div className="stock-panel">
-                <div className="stock-line">
-                  <span>Stok</span>
-                  <strong>{product.stockQuantity}</strong>
-                </div>
-                <div className="stock-meter" aria-hidden="true">
-                  <span />
-                </div>
-                <div className="stock-foot">
-                  <span>Satılabilir adet</span>
-                  <span>{product.stockQuantity > 0 ? "Aktif" : "Kapalı"}</span>
-                </div>
-              </div>
-            </article>
-          );
-        })}
+        {displayedProducts.map((product, index) => (
+          <ProductCard index={index} key={product.id} product={product} />
+        ))}
       </div>
     </section>
+  );
+}
+
+function ProductCard({ product, index }) {
+  const tone = stockTone(product.stockQuantity);
+  const stockPercentage = (Math.min(product.stockQuantity, 30) / 30) * 100;
+
+  return (
+    <article className={`product-card ${tone}`} style={{ "--stock-level": `${stockPercentage}%`, "--delay": `${index * 60}ms` }}>
+      <div className="product-card-top">
+        <span className="stock-code">{product.stockCode}</span>
+        <span className={`stock-badge ${tone}`}>{stockLabel(product.stockQuantity)}</span>
+      </div>
+
+      <div className="product-title">
+        <h3>{product.name}</h3>
+        <p>{currencyFormatter.format(product.price)}</p>
+      </div>
+
+      <div className="stock-panel">
+        <div className="stock-line">
+          <span>Mevcut stok</span>
+          <strong>{product.stockQuantity}</strong>
+        </div>
+        <div className="stock-meter" aria-hidden="true">
+          <span />
+        </div>
+        <div className="stock-foot">
+          <span>Durum</span>
+          <span>{product.stockQuantity > 0 ? "Satışa açık" : "Satış kapalı"}</span>
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -269,15 +363,12 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
 
   const selectedLines = selectedItems.map((item) => {
     const product = products.find((entry) => entry.id === item.productId);
-    return {
-      ...item,
-      product,
-      lineTotal: product ? product.price * item.quantity : 0
-    };
+    return { ...item, product, lineTotal: product ? product.price * item.quantity : 0 };
   });
 
   const estimatedTotal = selectedLines.reduce((total, item) => total + item.lineTotal, 0);
   const selectedQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
+  const canSubmit = customerName.trim().length >= 2 && selectedItems.length > 0 && status !== "submitting";
 
   function updateQuantity(product, value) {
     const numericValue = Number(value);
@@ -285,10 +376,7 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
       ? Math.min(Math.max(numericValue, 0), product.stockQuantity)
       : 0;
 
-    setQuantities((current) => ({
-      ...current,
-      [product.id]: safeValue === 0 ? "" : safeValue
-    }));
+    setQuantities((current) => ({ ...current, [product.id]: safeValue === 0 ? "" : safeValue }));
   }
 
   async function submitOrder(event) {
@@ -310,10 +398,7 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
     try {
       await fetchJson("/orders", {
         method: "POST",
-        body: JSON.stringify({
-          customerName,
-          items: selectedItems
-        })
+        body: JSON.stringify({ customerName, items: selectedItems })
       });
 
       setCustomerName("");
@@ -337,26 +422,32 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
         <div className="total-chip">{currencyFormatter.format(estimatedTotal)}</div>
       </div>
 
-      {message.text && <p className={`message ${message.type}`}>{message.text}</p>}
+      <div className="progress-rail" aria-label="Sipariş adımları">
+        <StepItem completed={customerName.trim().length >= 2} label="Müşteri" />
+        <StepItem completed={selectedItems.length > 0} label="Ürün seçimi" />
+        <StepItem completed={canSubmit} label="Kayda hazır" />
+      </div>
+
+      {message.text && (
+        <p className={`message ${message.type}`}>
+          {message.type === "success" ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
+          <span>{message.text}</span>
+        </p>
+      )}
       {status === "loading" && <StatusBlock status="loading" />}
-      {status === "error" && message.text && null}
 
       <form className="order-layout" onSubmit={submitOrder}>
         <div className="order-workspace">
           <label className="field customer-field">
             <span>Müşteri adı</span>
-            <input
-              value={customerName}
-              onChange={(event) => setCustomerName(event.target.value)}
-              placeholder="Örn. Example Customer"
-            />
+            <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Örn. Example Customer" />
           </label>
 
           <div className="line-items">
             {products.map((product, index) => {
               const quantity = quantities[product.id] ?? "";
               const remainingStock = product.stockQuantity - Number(quantity || 0);
-              const tone = getStockTone(product.stockQuantity);
+              const tone = stockTone(product.stockQuantity);
 
               return (
                 <div className="line-item" key={product.id} style={{ "--delay": `${index * 45}ms` }}>
@@ -364,22 +455,14 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
                     <span className={`line-dot ${tone}`} />
                     <div>
                       <strong>{product.name}</strong>
-                      <small>
-                        {product.stockCode} - {currencyFormatter.format(product.price)} - kalan {remainingStock}
-                      </small>
+                      <small>{product.stockCode} - {currencyFormatter.format(product.price)} - kalan {remainingStock}</small>
                     </div>
                   </div>
                   <div className="quantity-control">
                     <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) - 1)} aria-label={`${product.name} azalt`}>
                       <Minus size={15} />
                     </button>
-                    <input
-                      type="number"
-                      min="0"
-                      max={product.stockQuantity}
-                      value={quantity}
-                      onChange={(event) => updateQuantity(product, event.target.value)}
-                    />
+                    <input type="number" min="0" max={product.stockQuantity} value={quantity} onChange={(event) => updateQuantity(product, event.target.value)} />
                     <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) + 1)} aria-label={`${product.name} artır`}>
                       <Plus size={15} />
                     </button>
@@ -406,7 +489,7 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
               </div>
             ))}
           </div>
-          <button className="primary-action wide" type="submit" disabled={status === "submitting"}>
+          <button className="primary-action wide" type="submit" disabled={!canSubmit}>
             <ShoppingCart size={17} />
             <span>{status === "submitting" ? "Kaydediliyor..." : "Siparişi Kaydet"}</span>
           </button>
@@ -464,6 +547,8 @@ function OrderList({ version }) {
     }
   }
 
+  const orderTotal = orders.reduce((sum, order) => sum + order.totalAmount, 0);
+
   return (
     <section className="page-section two-column">
       <div>
@@ -472,6 +557,7 @@ function OrderList({ version }) {
             <p className="eyebrow">Kayıtlar</p>
             <h2>Sipariş geçmişi</h2>
           </div>
+          <div className="total-chip">{currencyFormatter.format(orderTotal)}</div>
         </div>
 
         <StatusBlock status={status} error={error} empty={!orders.length} emptyText="Henüz sipariş yok." />
@@ -515,9 +601,7 @@ function OrderList({ version }) {
                     <strong>{item.productName}</strong>
                     <small>{item.productStockCode}</small>
                   </span>
-                  <span>
-                    {item.quantity} x {currencyFormatter.format(item.unitPrice)}
-                  </span>
+                  <span>{item.quantity} x {currencyFormatter.format(item.unitPrice)}</span>
                   <strong>{currencyFormatter.format(item.lineTotal)}</strong>
                 </div>
               ))}
@@ -560,6 +644,25 @@ function EmptyDetail() {
     <div className="empty-detail">
       <ReceiptText size={34} />
       <p>Sipariş seçilmedi.</p>
+    </div>
+  );
+}
+
+function StepItem({ completed, label }) {
+  return (
+    <span className={completed ? "complete" : ""}>
+      {completed ? <CheckCircle2 size={16} /> : <Circle size={16} />}
+      {label}
+    </span>
+  );
+}
+
+function MiniMetric({ Icon, label, value }) {
+  return (
+    <div className="mini-metric">
+      <Icon size={16} />
+      <span>{label}</span>
+      <strong>{value}</strong>
     </div>
   );
 }
