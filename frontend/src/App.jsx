@@ -17,7 +17,8 @@ import {
   Sparkles,
   TrendingUp,
   UserRound,
-  WalletCards
+  WalletCards,
+  X
 } from "lucide-react";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api";
@@ -37,6 +38,8 @@ const tabs = [
   { key: "create", label: "Sipariş", Icon: ShoppingCart },
   { key: "orders", label: "Kayıtlar", Icon: ReceiptText }
 ];
+
+const tabKeys = new Set(tabs.map((tab) => tab.key));
 
 const stockFilters = [
   { key: "all", label: "Tümü" },
@@ -81,19 +84,42 @@ function calculateProductStats(products) {
   };
 }
 
+function getActiveTabFromHash() {
+  if (typeof window === "undefined") return "products";
+  const hashTab = window.location.hash.replace("#", "");
+  return tabKeys.has(hashTab) ? hashTab : "products";
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState("products");
+  const [activeTab, setActiveTab] = useState(getActiveTabFromHash);
   const [productsVersion, setProductsVersion] = useState(0);
   const [ordersVersion, setOrdersVersion] = useState(0);
+
+  useEffect(() => {
+    function syncTabFromHash() {
+      setActiveTab(getActiveTabFromHash());
+    }
+
+    syncTabFromHash();
+    window.addEventListener("hashchange", syncTabFromHash);
+    return () => window.removeEventListener("hashchange", syncTabFromHash);
+  }, []);
 
   function refreshData() {
     setProductsVersion((version) => version + 1);
     setOrdersVersion((version) => version + 1);
   }
 
+  function navigateToTab(tabKey) {
+    setActiveTab(tabKey);
+    if (typeof window !== "undefined" && window.location.hash !== `#${tabKey}`) {
+      window.location.hash = tabKey;
+    }
+  }
+
   function handleOrderCreated() {
     refreshData();
-    setActiveTab("orders");
+    navigateToTab("orders");
   }
 
   return (
@@ -117,7 +143,7 @@ export default function App() {
           </button>
           <nav className="tabs" aria-label="Uygulama sayfaları">
             {tabs.map(({ key, label, Icon }) => (
-              <button className={activeTab === key ? "active" : ""} key={key} onClick={() => setActiveTab(key)}>
+              <button aria-current={activeTab === key ? "page" : undefined} className={activeTab === key ? "active" : ""} key={key} onClick={() => navigateToTab(key)} type="button">
                 <Icon size={17} />
                 <span>{label}</span>
               </button>
@@ -257,6 +283,13 @@ function ProductList({ version }) {
   }, [products, sortBy, stockFilter]);
 
   const stats = calculateProductStats(displayedProducts);
+  const hasActiveFilters = search.trim().length > 0 || stockFilter !== "all";
+
+  function clearCatalogFilters() {
+    setSearch("");
+    setSortBy("name");
+    setStockFilter("all");
+  }
 
   return (
     <section className="page-section">
@@ -271,7 +304,13 @@ function ProductList({ version }) {
         <div className="control-copy">
           <span>Listeyi daralt</span>
           <strong>Arama ve filtreleme</strong>
-          <p>{displayedProducts.length} ürün gösteriliyor.</p>
+          <p>{status === "loading" ? "Ürünler güncelleniyor." : `${displayedProducts.length} ürün gösteriliyor.`}</p>
+          {hasActiveFilters && (
+            <button className="clear-filter" type="button" onClick={clearCatalogFilters}>
+              <X size={15} />
+              <span>Filtreleri temizle</span>
+            </button>
+          )}
         </div>
 
         <div className="control-grid">
@@ -491,11 +530,13 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
           <div className="line-items">
             {products.map((product, index) => {
               const quantity = quantities[product.id] ?? "";
+              const numericQuantity = Number(quantity || 0);
               const remainingStock = product.stockQuantity - Number(quantity || 0);
               const tone = stockTone(product.stockQuantity);
+              const lineTotal = product.price * numericQuantity;
 
               return (
-                <div className="line-item" key={product.id} style={{ "--delay": `${index * 45}ms` }}>
+                <div className={`line-item ${numericQuantity > 0 ? "selected" : ""}`} key={product.id} style={{ "--delay": `${index * 45}ms` }}>
                   <div className="line-item-main">
                     <span className={`line-dot ${tone}`} />
                     <div>
@@ -503,6 +544,9 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
                       <small>{product.stockCode} - {currencyFormatter.format(product.price)} - kalan {remainingStock}</small>
                     </div>
                   </div>
+                  <span className={`line-total ${numericQuantity > 0 ? "" : "idle"}`}>
+                    {numericQuantity > 0 ? currencyFormatter.format(lineTotal) : "Seçilmedi"}
+                  </span>
                   <div className="quantity-control">
                     <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) - 1)} aria-label={`${product.name} azalt`}>
                       <Minus size={15} />

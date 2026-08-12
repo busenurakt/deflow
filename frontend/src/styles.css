@@ -328,6 +328,7 @@ h3 {
 .control-copy {
   display: grid;
   gap: 5px;
+  align-content: center;
 }
 
 .control-copy span {
@@ -347,6 +348,30 @@ h3 {
   margin-bottom: 0;
   color: #63736e;
   font-size: 0.84rem;
+}
+
+.clear-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: fit-content;
+  min-height: 32px;
+  margin-top: 5px;
+  padding: 0 10px;
+  color: #17695d;
+  background: #e9f5f0;
+  border: 1px solid #c5ded5;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  transition: background 140ms ease, transform 140ms ease, border-color 140ms ease;
+}
+
+.clear-filter:hover {
+  background: #ddf0e8;
+  border-color: #9ac8ba;
+  transform: translateY(-1px);
 }
 
 .control-grid {
@@ -736,6 +761,22 @@ h3 {
   animation-delay: var(--delay);
 }
 
+.line-item {
+  grid-template-columns: minmax(0, 1fr) minmax(94px, auto) auto;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease, background 140ms ease;
+}
+
+.line-item.selected {
+  background: linear-gradient(135deg, #ffffff 0%, #f0faf5 100%);
+  border-color: rgb(18 111 96 / 38%);
+  box-shadow: 0 18px 38px rgb(31 48 43 / 10%);
+}
+
+.line-item:hover {
+  border-color: rgb(18 111 96 / 30%);
+  transform: translateY(-1px);
+}
+
 .line-item-main,
 .order-row-title,
 .detail-title {
@@ -765,6 +806,20 @@ h3 {
   display: block;
   margin-top: 5px;
   color: #66756f;
+}
+
+.line-total {
+  color: #17201e;
+  font-size: 0.92rem;
+  font-weight: 950;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.line-total.idle {
+  color: #7b8984;
+  font-size: 0.78rem;
+  font-weight: 850;
 }
 
 .quantity-control {
@@ -828,7 +883,10 @@ h3 {
 
 .primary-action:disabled {
   cursor: not-allowed;
-  opacity: 0.58;
+  color: #e9f1ee;
+  background: #7bb3a8;
+  box-shadow: none;
+  opacity: 0.72;
   transform: none;
 }
 
@@ -1098,7 +1156,7 @@ h3 {
   }
 
   .tabs button span {
-    display: none;
+    display: inline;
   }
 
   .line-item,
@@ -1106,6 +1164,27 @@ h3 {
   .detail-line {
     grid-template-columns: 1fr;
     flex-direction: column;
+  }
+
+  .line-item {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .line-total {
+    text-align: left;
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tabs button {
+    gap: 6px;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 0.82rem;
   }
 
   .search-field,
