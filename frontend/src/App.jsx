@@ -4,7 +4,6 @@ import {
   ArrowDownUp,
   Boxes,
   CheckCircle2,
-  Circle,
   Minus,
   Package,
   PackageSearch,
@@ -501,21 +500,11 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
 
   return (
     <section className="page-section">
-      <div className="section-header order-heading">
+      <div className="section-header">
         <div>
           <p className="eyebrow">Yeni işlem</p>
           <h2>Sipariş oluştur</h2>
         </div>
-        <div className="order-live-total">
-          <span>Sepet toplamı</span>
-          <strong>{currencyFormatter.format(estimatedTotal)}</strong>
-        </div>
-      </div>
-
-      <div className="progress-rail" aria-label="Sipariş adımları">
-        <StepItem completed={customerName.trim().length >= 2} label="Müşteri" />
-        <StepItem completed={selectedItems.length > 0} label="Ürün seçimi" />
-        <StepItem completed={canSubmit} label="Kayda hazır" />
       </div>
 
       {message.text && (
@@ -560,17 +549,17 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
                       <small>{product.stockCode} - {currencyFormatter.format(product.price)} - kalan {remainingStock}</small>
                     </div>
                   </div>
-                  <span className={`line-total ${numericQuantity > 0 ? "" : "idle"}`}>
-                    {numericQuantity > 0 ? currencyFormatter.format(lineTotal) : "Seçilmedi"}
-                  </span>
-                  <div className="quantity-control">
-                    <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) - 1)} aria-label={`${product.name} azalt`} disabled={numericQuantity === 0}>
-                      <Minus size={15} />
-                    </button>
-                    <input type="number" min="0" max={product.stockQuantity} value={quantity} onChange={(event) => updateQuantity(product, event.target.value)} />
-                    <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) + 1)} aria-label={`${product.name} artır`} disabled={numericQuantity >= product.stockQuantity}>
-                      <Plus size={15} />
-                    </button>
+                  <div className="line-actions">
+                    {numericQuantity > 0 && <span className="line-total">{currencyFormatter.format(lineTotal)}</span>}
+                    <div className="quantity-control">
+                      <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) - 1)} aria-label={`${product.name} azalt`} disabled={numericQuantity === 0}>
+                        <Minus size={15} />
+                      </button>
+                      <input type="number" min="0" max={product.stockQuantity} value={quantity} onChange={(event) => updateQuantity(product, event.target.value)} />
+                      <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) + 1)} aria-label={`${product.name} artır`} disabled={numericQuantity >= product.stockQuantity}>
+                        <Plus size={15} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -760,15 +749,6 @@ function EmptyDetail() {
       <ReceiptText size={34} />
       <p>Sipariş seçilmedi.</p>
     </div>
-  );
-}
-
-function StepItem({ completed, label }) {
-  return (
-    <span className={completed ? "complete" : ""}>
-      {completed ? <CheckCircle2 size={16} /> : <Circle size={16} />}
-      {label}
-    </span>
   );
 }
 
