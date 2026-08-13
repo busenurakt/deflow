@@ -26,7 +26,6 @@ import {
   Trash2,
   UserPlus,
   UserRound,
-  Users,
   WalletCards,
   X
 } from "lucide-react";
@@ -307,92 +306,66 @@ function LoginScreen({ onLogin }) {
   return (
     <section className="auth-stage">
       <div className="auth-showcase">
-        <div className="brand-mark">
-          <span className="brand-icon">
-            <ShieldCheck size={18} />
-          </span>
-          <span>Mini Order App</span>
-        </div>
         <h1>Operasyon paneline güvenli giriş</h1>
-        <p className="subtitle">Rol bazlı işlem akışı, audit log, fatura ve yönetim araçları tek panelde.</p>
-        <div className="auth-metrics">
-          <span>
-            <strong>3</strong>
-            rol
-          </span>
-          <span>
-            <strong>PDF</strong>
-            fatura
-          </span>
-          <span>
-            <strong>JSON</strong>
-            yedek
-          </span>
-        </div>
-        <div className="role-preview">
-          <span><ShieldCheck size={15} /> Admin yönetir</span>
-          <span><Users size={15} /> Satış sipariş alır</span>
-          <span><Boxes size={15} /> Depo stok işler</span>
-        </div>
-      </div>
 
-      <div className="login-panel">
-        <div className="auth-toggle" role="tablist" aria-label="Kimlik doğrulama modu">
-          <button className={mode === "login" ? "active" : ""} type="button" onClick={() => switchMode("login")}>
-            <ShieldCheck size={16} />
-            <span>Giriş yap</span>
-          </button>
-          <button className={mode === "register" ? "active" : ""} type="button" onClick={() => switchMode("register")}>
-            <UserPlus size={16} />
-            <span>Üye ol</span>
-          </button>
-        </div>
+        <div className="login-panel">
+          <div className="auth-toggle" role="tablist" aria-label="Kimlik doğrulama modu">
+            <button className={mode === "login" ? "active" : ""} type="button" onClick={() => switchMode("login")}>
+              <ShieldCheck size={16} />
+              <span>Giriş yap</span>
+            </button>
+            <button className={mode === "register" ? "active" : ""} type="button" onClick={() => switchMode("register")}>
+              <UserPlus size={16} />
+              <span>Üye ol</span>
+            </button>
+          </div>
 
-        <div>
-          <p className="eyebrow">{mode === "login" ? "Hesap doğrulama" : "Yeni kullanıcı"}</p>
-          <h2>{mode === "login" ? "Panel hesabınla devam et" : "Yeni operasyon hesabı aç"}</h2>
-        </div>
+          <div>
+            <p className="eyebrow">{mode === "login" ? "Hesap doğrulama" : "Yeni kullanıcı"}</p>
+            <h2>{mode === "login" ? "Panel hesabınla devam et" : "Yeni operasyon hesabı aç"}</h2>
+          </div>
 
-        <form className="login-form" onSubmit={submit}>
-          {mode === "register" && (
+          <form className="login-form" onSubmit={submit}>
+            {mode === "register" && (
+              <label className="field">
+                <span>Ad soyad</span>
+                <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" minLength={2} placeholder="Örn. Ayşe Yılmaz" required />
+              </label>
+            )}
             <label className="field">
-              <span>Ad soyad</span>
-              <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" minLength={2} placeholder="Örn. Ayşe Yılmaz" required />
+              <span>Kullanıcı adı</span>
+              <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" minLength={3} placeholder="kullaniciadi" required />
             </label>
-          )}
-          <label className="field">
-            <span>Kullanıcı adı</span>
-            <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" minLength={3} placeholder="kullaniciadi" required />
-          </label>
-          <label className="field">
-            <span>Şifre</span>
-            <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} placeholder="En az 6 karakter" required />
-          </label>
-          {mode === "register" && (
             <label className="field">
-              <span>Hesap rolü</span>
-              <select value={role} onChange={(event) => setRole(event.target.value)}>
-                <option value="Sales">Satış kullanıcısı</option>
-                <option value="Warehouse">Depo kullanıcısı</option>
-              </select>
+              <span>Şifre</span>
+              <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} placeholder="En az 6 karakter" required />
             </label>
-          )}
-          {error && (
-            <p className="message error">
-              <AlertTriangle size={17} />
-              <span>{error}</span>
-            </p>
-          )}
-          <button className="primary-action wide" type="submit" disabled={status === "loading"}>
-            {mode === "login" ? <ShieldCheck size={17} /> : <UserPlus size={17} />}
-            <span>{status === "loading" ? "İşleniyor..." : mode === "login" ? "Giriş yap" : "Üye ol ve devam et"}</span>
-          </button>
-        </form>
+            {mode === "register" && (
+              <label className="field">
+                <span>Hesap rolü</span>
+                <select value={role} onChange={(event) => setRole(event.target.value)}>
+                  <option value="Sales">Satış kullanıcısı</option>
+                  <option value="Warehouse">Depo kullanıcısı</option>
+                </select>
+              </label>
+            )}
+            {error && (
+              <p className="message error">
+                <AlertTriangle size={17} />
+                <span>{error}</span>
+              </p>
+            )}
+            <button className="primary-action wide" type="submit" disabled={status === "loading"}>
+              {mode === "login" ? <ShieldCheck size={17} /> : <UserPlus size={17} />}
+              <span>{status === "loading" ? "İşleniyor..." : mode === "login" ? "Giriş yap" : "Üye ol ve devam et"}</span>
+            </button>
+          </form>
 
-        <div className="credential-strip">
-          <span>admin / Admin123!</span>
-          <span>satis / Satis123!</span>
-          <span>depo / Depo123!</span>
+          <div className="credential-strip">
+            <span>admin / Admin123!</span>
+            <span>satis / Satis123!</span>
+            <span>depo / Depo123!</span>
+          </div>
         </div>
       </div>
     </section>
