@@ -58,6 +58,7 @@ const stockFilters = [
 ];
 const orderStatuses = ["Hazırlanıyor", "Tamamlandı", "İptal edildi"];
 const stockReasons = ["Sayım düzeltmesi", "Tedarik girişi", "Hasarlı ürün", "İade işlemi"];
+const roleOptions = ["Admin", "Sales", "Warehouse"];
 
 const emptyProductForm = {
   stockCode: "",
@@ -73,6 +74,13 @@ const emptyCustomerForm = {
   email: "",
   address: "",
   taxNumber: ""
+};
+
+const emptyUserForm = {
+  username: "",
+  displayName: "",
+  role: "Sales",
+  password: ""
 };
 
 function readSession() {
@@ -421,6 +429,7 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
   const [snapshot, setSnapshot] = useState({
     products: [],
     orders: [],
+    settings: { lowStockThreshold: 10 },
     analytics: { dailySales: [], topProducts: [] },
     status: "loading",
     error: ""
@@ -433,13 +442,18 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
       setSnapshot((current) => ({ ...current, status: "loading", error: "" }));
 
       try {
-        const [products, orders, analytics] = await Promise.all([fetchJson("/products"), fetchJson("/orders"), fetchJson("/orders/analytics")]);
+        const [products, orders, analytics, settings] = await Promise.all([
+          fetchJson("/products"),
+          fetchJson("/orders"),
+          fetchJson("/orders/analytics"),
+          fetchJson("/admin/settings")
+        ]);
         if (!ignore) {
-          setSnapshot({ products, orders, analytics, status: "ready", error: "" });
+          setSnapshot({ products, orders, analytics, settings, status: "ready", error: "" });
         }
       } catch (err) {
         if (!ignore) {
-          setSnapshot({ products: [], orders: [], analytics: { dailySales: [], topProducts: [] }, status: "error", error: err.message });
+          setSnapshot({ products: [], orders: [], settings: { lowStockThreshold: 10 }, analytics: { dailySales: [], topProducts: [] }, status: "error", error: err.message });
         }
       }
     }
@@ -454,9 +468,12 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
   const activeOrders = snapshot.orders.filter((order) => order.status !== "İptal edildi");
   const revenue = activeOrders.reduce((sum, order) => sum + order.totalAmount, 0);
   const unitsSold = activeOrders.reduce((sum, order) => sum + order.totalQuantity, 0);
-  const criticalProducts = snapshot.products.filter((product) => product.stockQuantity <= 10);
+  const criticalProducts = snapshot.products.filter((product) => product.stockQuantity <= snapshot.settings.lowStockThreshold);
+  const preparingOrders = activeOrders.filter((order) => order.status === "Hazırlanıyor");
+  const completedOrders = activeOrders.filter((order) => order.status === "Tamamlandı");
   const latestOrder = snapshot.orders[0];
   const maxDailyRevenue = Math.max(...snapshot.analytics.dailySales.map((day) => day.revenue), 1);
+  const completionRate = activeOrders.length ? Math.round((completedOrders.length / activeOrders.length) * 100) : 0;
 
   return (
     <>
@@ -464,6 +481,7 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
         <MiniMetric Icon={Package} label="Ürün" value={productStats.productCount} />
         <MiniMetric Icon={Boxes} label="Stok" value={productStats.totalStock} />
         <MiniMetric Icon={ReceiptText} label="Sipariş" value={snapshot.orders.length} />
+        <MiniMetric Icon={RefreshCw} label="Hazırlanan" value={preparingOrders.length} />
         <MiniMetric Icon={BarChart3} label="Satılan adet" value={unitsSold} />
         <MiniMetric Icon={WalletCards} label="Ciro" value={currencyFormatter.format(revenue)} />
         <div className={`api-state ${snapshot.status}`}>
@@ -478,7 +496,7 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
           label="Stok alarmı"
           tone={criticalProducts.length ? "warning" : "success"}
           value={criticalProducts.length ? `${criticalProducts.length} ürün kritik` : "Risk yok"}
-          detail={criticalProducts.length ? criticalProducts.map((product) => product.stockCode).join(", ") : "Tüm ürünler satışa uygun seviyede."}
+          detail={criticalProducts.length ? `${criticalProducts.map((product) => product.stockCode).join(", ")} - eşik ${snapshot.settings.lowStockThreshold} adet` : "Tüm ürünler satışa uygun seviyede."}
         />
         <InsightCard
           Icon={ReceiptText}
@@ -491,6 +509,13 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
           label="Ortalama sepet"
           value={activeOrders.length ? currencyFormatter.format(revenue / activeOrders.length) : currencyFormatter.format(0)}
           detail="İptal edilmeyen siparişlere göre hesaplanır."
+        />
+        <InsightCard
+          Icon={CheckCircle2}
+          label="Tamamlanma oranı"
+          tone={completionRate >= 70 ? "success" : "warning"}
+          value={`%${completionRate}`}
+          detail={`${completedOrders.length} tamamlanan, ${preparingOrders.length} hazırlanan sipariş.`}
         />
       </section>
 
@@ -506,6 +531,7 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
               <div className="bar-item" key={day.label}>
                 <span style={{ height: `${Math.max((day.revenue / maxDailyRevenue) * 100, 10)}%` }} />
                 <small>{day.label}</small>
+                <em>{currencyFormatter.format(day.revenue)}</em>
               </div>
             ))}
           </div>
@@ -520,7 +546,7 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
             {snapshot.analytics.topProducts.map((product) => (
               <div className="top-product" key={product.productName}>
                 <span>{product.productName}</span>
-                <strong>{product.quantity} adet</strong>
+                <strong>{product.quantity} adet - {currencyFormatter.format(product.revenue)}</strong>
               </div>
             ))}
           </div>
@@ -1092,7 +1118,9 @@ function OrderList({ notify, onDataChanged, session, version }) {
 
   async function downloadInvoice(orderId) {
     try {
-      const response = await fetch(`${API_BASE_URL}/orders/${orderId}/invoice`);
+      const response = await fetch(`${API_BASE_URL}/orders/${orderId}/invoice`, {
+        headers: { Authorization: `Bearer ${readSession()?.token}` }
+      });
       if (!response.ok) throw new Error("Fatura indirilemedi.");
       const blob = await response.blob();
       downloadBlob(blob, `siparis-${orderId}-fatura.pdf`);
@@ -1175,12 +1203,15 @@ function OrderList({ notify, onDataChanged, session, version }) {
 function AdminPage({ notify, onDataChanged, session }) {
   const [products, setProducts] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [users, setUsers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [settings, setSettings] = useState({ companyName: "", currencyCode: "TRY", taxRate: 20, lowStockThreshold: 10 });
   const [productForm, setProductForm] = useState(emptyProductForm);
   const [customerForm, setCustomerForm] = useState(emptyCustomerForm);
+  const [userForm, setUserForm] = useState(emptyUserForm);
   const [editingProductId, setEditingProductId] = useState(null);
   const [editingCustomerId, setEditingCustomerId] = useState(null);
+  const [editingUserId, setEditingUserId] = useState(null);
   const [status, setStatus] = useState("loading");
   const isAdmin = can(session.user, ["Admin"]);
 
@@ -1190,13 +1221,14 @@ function AdminPage({ notify, onDataChanged, session }) {
       setStatus("loading");
       try {
         const baseRequests = [fetchJson("/products"), fetchJson("/customers"), fetchJson("/admin/settings")];
-        const adminRequests = isAdmin ? [fetchJson("/admin/audit")] : [Promise.resolve([])];
-        const [productData, customerData, settingsData, auditData] = await Promise.all([...baseRequests, ...adminRequests]);
+        const adminRequests = isAdmin ? [fetchJson("/admin/audit"), fetchJson("/admin/users")] : [Promise.resolve([]), Promise.resolve([])];
+        const [productData, customerData, settingsData, auditData, userData] = await Promise.all([...baseRequests, ...adminRequests]);
         if (!ignore) {
           setProducts(productData);
           setCustomers(customerData);
           setSettings(settingsData);
           setAuditLogs(auditData);
+          setUsers(userData);
           setStatus("ready");
         }
       } catch (err) {
@@ -1235,6 +1267,16 @@ function AdminPage({ notify, onDataChanged, session }) {
     });
   }
 
+  function editUser(user) {
+    setEditingUserId(user.id);
+    setUserForm({
+      username: user.username,
+      displayName: user.displayName,
+      role: user.role,
+      password: ""
+    });
+  }
+
   async function saveProduct(event) {
     event.preventDefault();
     if (!isAdmin) return notify("error", "Bu işlem için admin yetkisi gerekiyor.");
@@ -1252,7 +1294,7 @@ function AdminPage({ notify, onDataChanged, session }) {
       notify("success", editingProductId ? "Ürün güncellendi." : "Ürün eklendi.");
       setProductForm(emptyProductForm);
       setEditingProductId(null);
-      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin, setUsers);
       onDataChanged();
     } catch (err) {
       notify("error", err.message);
@@ -1264,7 +1306,7 @@ function AdminPage({ notify, onDataChanged, session }) {
     try {
       await fetchJson(`/products/${id}`, { method: "DELETE" });
       notify("success", "Ürün silindi.");
-      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin, setUsers);
       onDataChanged();
     } catch (err) {
       notify("error", err.message);
@@ -1281,7 +1323,7 @@ function AdminPage({ notify, onDataChanged, session }) {
       notify("success", editingCustomerId ? "Müşteri güncellendi." : "Müşteri eklendi.");
       setCustomerForm(emptyCustomerForm);
       setEditingCustomerId(null);
-      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin, setUsers);
     } catch (err) {
       notify("error", err.message);
     }
@@ -1292,7 +1334,37 @@ function AdminPage({ notify, onDataChanged, session }) {
     try {
       await fetchJson(`/customers/${id}`, { method: "DELETE" });
       notify("success", "Müşteri silindi.");
-      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin, setUsers);
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function saveUser(event) {
+    event.preventDefault();
+    if (!isAdmin) return notify("error", "Bu işlem için admin yetkisi gerekiyor.");
+    try {
+      const method = editingUserId ? "PUT" : "POST";
+      const path = editingUserId ? `/admin/users/${editingUserId}` : "/admin/users";
+      const body = editingUserId
+        ? { displayName: userForm.displayName, role: userForm.role, password: userForm.password || null }
+        : userForm;
+      await fetchJson(path, { method, body: JSON.stringify(body) });
+      notify("success", editingUserId ? "Kullanıcı güncellendi." : "Kullanıcı eklendi.");
+      setUserForm(emptyUserForm);
+      setEditingUserId(null);
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin, setUsers);
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function deleteUser(id) {
+    if (!isAdmin) return notify("error", "Bu işlem için admin yetkisi gerekiyor.");
+    try {
+      await fetchJson(`/admin/users/${id}`, { method: "DELETE" });
+      notify("success", "Kullanıcı silindi.");
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin, setUsers);
     } catch (err) {
       notify("error", err.message);
     }
@@ -1312,7 +1384,7 @@ function AdminPage({ notify, onDataChanged, session }) {
       });
       setSettings(updated);
       notify("success", "Ayarlar kaydedildi.");
-      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin, setUsers);
     } catch (err) {
       notify("error", err.message);
     }
@@ -1424,6 +1496,43 @@ function AdminPage({ notify, onDataChanged, session }) {
           </button>
         </form>
 
+        <form className="admin-panel" onSubmit={saveUser}>
+          <PanelTitle Icon={UserPlus} title={editingUserId ? "Kullanıcı düzenle" : "Kullanıcı ekle"} />
+          <FormGrid>
+            <input value={userForm.username} onChange={(event) => setUserForm({ ...userForm, username: event.target.value })} placeholder="Kullanıcı adı" disabled={Boolean(editingUserId)} required />
+            <input value={userForm.displayName} onChange={(event) => setUserForm({ ...userForm, displayName: event.target.value })} placeholder="Görünen ad" required />
+            <select value={userForm.role} onChange={(event) => setUserForm({ ...userForm, role: event.target.value })} aria-label="Kullanıcı rolü">
+              {roleOptions.map((role) => (
+                <option key={role} value={role}>{role}</option>
+              ))}
+            </select>
+            <input type="password" value={userForm.password} onChange={(event) => setUserForm({ ...userForm, password: event.target.value })} placeholder={editingUserId ? "Yeni şifre (opsiyonel)" : "Geçici şifre"} required={!editingUserId} />
+          </FormGrid>
+          <div className="form-actions">
+            <button className="primary-action" type="submit" disabled={!isAdmin}>
+              <Save size={16} />
+              <span>{editingUserId ? "Güncelle" : "Ekle"}</span>
+            </button>
+            {editingUserId && (
+              <button className="ghost-action" type="button" onClick={() => { setEditingUserId(null); setUserForm(emptyUserForm); }}>
+                <X size={15} />
+                <span>Vazgeç</span>
+              </button>
+            )}
+          </div>
+          {!isAdmin && <p className="muted">Kullanıcı yönetimi sadece admin rolüyle yapılır.</p>}
+          {isAdmin && (
+            <CompactList
+              items={users}
+              primary={(item) => item.displayName}
+              secondary={(item) => `${item.username} - ${item.role}`}
+              onEdit={editUser}
+              onDelete={deleteUser}
+              canDelete={isAdmin}
+            />
+          )}
+        </form>
+
         <section className="admin-panel audit-panel">
           <PanelTitle Icon={FileText} title="Audit log" />
           {!isAdmin && <p className="muted">Audit kayıtları sadece admin rolüyle görüntülenir.</p>}
@@ -1445,15 +1554,17 @@ function AdminPage({ notify, onDataChanged, session }) {
   );
 }
 
-async function reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin) {
-  const [productData, customerData, auditData] = await Promise.all([
+async function reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin, setUsers) {
+  const [productData, customerData, auditData, userData] = await Promise.all([
     fetchJson("/products"),
     fetchJson("/customers"),
-    isAdmin ? fetchJson("/admin/audit") : Promise.resolve([])
+    isAdmin ? fetchJson("/admin/audit") : Promise.resolve([]),
+    isAdmin ? fetchJson("/admin/users") : Promise.resolve([])
   ]);
   setProducts(productData);
   setCustomers(customerData);
   setAuditLogs(auditData);
+  if (setUsers) setUsers(userData);
 }
 
 function downloadBlob(blob, fileName) {

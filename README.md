@@ -5,17 +5,21 @@ deposystem; ürün, stok, müşteri, sipariş, fatura, rapor ve yönetim işleml
 ## Özellikler
 
 - Rol bazlı giriş: Admin, Sales, Warehouse
+- Token kontrollü API erişimi ve role göre yetki sınırları
+- Admin kullanıcı yönetimi: kullanıcı ekleme, rol güncelleme, şifre yenileme ve güvenli silme
 - Ürün listeleme, arama, kategori ve stok filtresi
 - Admin ürün ekleme, güncelleme ve güvenli silme
 - Stok güncelleme ve zorunlu işlem gerekçesi
 - Müşteri ekleme, güncelleme, silme ve siparişte gerçek müşteri seçimi
 - Sipariş oluşturma, durum güncelleme, iptal ve admin silme
-- Sipariş detay modalı ve PDF fatura indirme
-- Günlük satış, çok satan ürünler ve özet metrikler
+- Sipariş detay modalı ve KDV/firma bilgili PDF fatura indirme
+- Günlük satış, çok satan ürünler, tamamlanma oranı ve özet dashboard metrikleri
 - Sipariş arama, durum ve tarih filtresi
 - Firma ayarları, audit log ve JSON yedek indirme
 - SQLite migration + seed data
 - xUnit business testleri
+
+> Not: İlk kurulumda demo kullanıcı, ürün, müşteri ve sipariş verileri seed edilir. Bu veriler task/demo sunumu için akışları hızlı göstermeyi sağlar; production kullanımda sadece development ortamına alınabilir veya ilk kurulum ekranıyla değiştirilebilir.
 
 ## Teknolojiler
 
@@ -98,6 +102,10 @@ dotnet test
 - `GET /api/orders/{id}/invoice`
 - `GET /api/orders/analytics`
 - `GET /api/admin/audit`
+- `GET /api/admin/users`
+- `POST /api/admin/users`
+- `PUT /api/admin/users/{id}`
+- `DELETE /api/admin/users/{id}`
 - `GET /api/admin/backup`
 - `GET /api/admin/settings`
 - `PUT /api/admin/settings`

@@ -8,7 +8,7 @@ namespace MiniOrderApp.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class OrdersController(IOrderService orderService, IAuthService authService) : ControllerBase
+public class OrdersController(IOrderService orderService, IAuthService authService, IAdminService adminService) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status201Created)]
@@ -49,6 +49,9 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         [FromQuery] string? status,
         CancellationToken cancellationToken)
     {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
         var orders = await orderService.GetOrdersAsync(status, cancellationToken);
         return Ok(orders);
     }
@@ -57,6 +60,9 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
     [ProducesResponseType(typeof(OrderAnalyticsDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<OrderAnalyticsDto>> GetAnalytics(CancellationToken cancellationToken)
     {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
         var analytics = await orderService.GetAnalyticsAsync(cancellationToken);
         return Ok(analytics);
     }
@@ -66,6 +72,9 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderDetailDto>> GetOrder(int id, CancellationToken cancellationToken)
     {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
         var order = await orderService.GetOrderByIdAsync(id, cancellationToken);
         if (order is null)
         {
@@ -134,28 +143,45 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
     [HttpGet("{id:int}/invoice")]
     public async Task<IActionResult> DownloadInvoice(int id, CancellationToken cancellationToken)
     {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
         var order = await orderService.GetOrderByIdAsync(id, cancellationToken);
         if (order is null)
         {
             return NotFound();
         }
 
+        var settings = await adminService.GetSettingsAsync(cancellationToken);
+        var taxRate = settings.TaxRate / 100m;
+        var subtotal = taxRate > 0 ? Math.Round(order.TotalAmount / (1 + taxRate), 2) : order.TotalAmount;
+        var tax = order.TotalAmount - subtotal;
+
         var lines = new List<string>
         {
             "DEPOSYSTEM FATURA",
+            $"Firma: {settings.CompanyName}",
             $"Siparis No: {order.Id}",
             $"Musteri: {order.CustomerName}",
             $"Tarih: {order.CreatedAtUtc:yyyy-MM-dd HH:mm}",
             $"Durum: {order.Status}",
+            $"Para Birimi: {settings.CurrencyCode}",
             "--------------------------------"
         };
 
-        lines.AddRange(order.Items.Select(item => $"{item.ProductName} | {item.Quantity} x {item.UnitPrice:C} = {item.LineTotal:C}"));
+        lines.AddRange(order.Items.Select(item => $"{item.ProductStockCode} | {item.ProductName} | {item.Quantity} x {Money(item.UnitPrice, settings.CurrencyCode)} = {Money(item.LineTotal, settings.CurrencyCode)}"));
         lines.Add("--------------------------------");
-        lines.Add($"Toplam: {order.TotalAmount:C}");
+        lines.Add($"Ara Toplam: {Money(subtotal, settings.CurrencyCode)}");
+        lines.Add($"KDV (%{settings.TaxRate:0.##}): {Money(tax, settings.CurrencyCode)}");
+        lines.Add($"Genel Toplam: {Money(order.TotalAmount, settings.CurrencyCode)}");
 
         var bytes = SimplePdf.Create(string.Join("\n", lines));
         return File(bytes, "application/pdf", $"siparis-{order.Id}-fatura.pdf");
+    }
+
+    private static string Money(decimal amount, string currencyCode)
+    {
+        return $"{amount:0.00} {currencyCode}";
     }
 
     private ActionResult<OrderDetailDto> ToOrderActionResult(ServiceResult<OrderDetailDto> result)

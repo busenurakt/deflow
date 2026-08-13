@@ -16,6 +16,9 @@ public class ProductsController(IProductService productService, IAuthService aut
         [FromQuery] string? category,
         CancellationToken cancellationToken)
     {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
         var products = await productService.GetProductsAsync(search, category, cancellationToken);
         return Ok(products);
     }
@@ -24,6 +27,9 @@ public class ProductsController(IProductService productService, IAuthService aut
     [ProducesResponseType(typeof(IReadOnlyList<string>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<string>>> GetCategories(CancellationToken cancellationToken)
     {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
         var categories = await productService.GetCategoriesAsync(cancellationToken);
         return Ok(categories);
     }
@@ -33,6 +39,9 @@ public class ProductsController(IProductService productService, IAuthService aut
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ProductDto>> GetProduct(int id, CancellationToken cancellationToken)
     {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
         var product = await productService.GetProductByIdAsync(id, cancellationToken);
         if (product is null)
         {

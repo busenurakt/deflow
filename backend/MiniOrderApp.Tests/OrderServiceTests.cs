@@ -140,6 +140,39 @@ public class OrderServiceTests
         Assert.Equal(ServiceErrorType.Conflict, second.ErrorType);
     }
 
+    [Fact]
+    public async Task CreateUser_WhenUsernameAlreadyExists_ReturnsConflict()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var adminService = fixture.CreateAdminService();
+
+        var result = await adminService.CreateUserAsync(
+            new CreateUserRequest
+            {
+                Username = "admin",
+                Password = "Secret123!",
+                DisplayName = "Duplicate Admin",
+                Role = UserRoles.Admin
+            },
+            "test-admin",
+            CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(ServiceErrorType.Conflict, result.ErrorType);
+    }
+
+    [Fact]
+    public async Task DeleteUser_WhenDeletingLastAdmin_ReturnsConflict()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var adminService = fixture.CreateAdminService();
+
+        var result = await adminService.DeleteUserAsync(1, currentUserId: 99, "test-admin", CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(ServiceErrorType.Conflict, result.ErrorType);
+    }
+
     private sealed class TestFixture : IAsyncDisposable
     {
         private readonly SqliteConnection _connection;
@@ -188,6 +221,11 @@ public class OrderServiceTests
         public AuthService CreateAuthService()
         {
             return new AuthService(DbContext);
+        }
+
+        public AdminService CreateAdminService()
+        {
+            return new AdminService(DbContext, CreateAuditService());
         }
 
         public async ValueTask DisposeAsync()

@@ -12,6 +12,9 @@ public class CustomersController(ICustomerService customerService, IAuthService 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<CustomerDto>>> GetCustomers([FromQuery] string? search, CancellationToken cancellationToken)
     {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
         return Ok(await customerService.GetCustomersAsync(search, cancellationToken));
     }
 

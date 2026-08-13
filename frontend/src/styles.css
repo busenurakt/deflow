@@ -311,7 +311,7 @@ h3 {
 
 .overview-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
   margin-top: 14px;
   padding: 8px;
@@ -360,7 +360,7 @@ h3 {
 }
 
 .insight-strip {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .analytics-strip {
@@ -391,16 +391,16 @@ h3 {
   display: flex;
   align-items: end;
   gap: 10px;
-  min-height: 92px;
+  min-height: 118px;
 }
 
 .bar-item {
   display: grid;
   flex: 1;
   min-width: 38px;
-  height: 92px;
+  height: 118px;
   align-items: end;
-  gap: 7px;
+  gap: 5px;
 }
 
 .bar-item span {
@@ -413,6 +413,14 @@ h3 {
 .bar-item small {
   color: #687873;
   font-size: 0.72rem;
+  text-align: center;
+}
+
+.bar-item em {
+  color: #33423e;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 850;
   text-align: center;
 }
 
