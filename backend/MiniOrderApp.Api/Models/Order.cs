@@ -12,6 +12,10 @@ public class Order
 
     public DateTime CreatedAtUtc { get; set; }
 
+    [Required]
+    [MaxLength(40)]
+    public string Status { get; set; } = "Hazırlanıyor";
+
     public decimal TotalAmount { get; set; }
 
     public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();

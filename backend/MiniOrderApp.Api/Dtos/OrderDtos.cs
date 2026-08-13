@@ -23,10 +23,18 @@ public class CreateOrderItemRequest
     public int Quantity { get; init; }
 }
 
+public class UpdateOrderStatusRequest
+{
+    [Required]
+    [MaxLength(40)]
+    public string Status { get; init; } = string.Empty;
+}
+
 public record OrderSummaryDto(
     int Id,
     string CustomerName,
     DateTime CreatedAtUtc,
+    string Status,
     decimal TotalAmount,
     int TotalQuantity);
 
@@ -34,6 +42,7 @@ public record OrderDetailDto(
     int Id,
     string CustomerName,
     DateTime CreatedAtUtc,
+    string Status,
     decimal TotalAmount,
     List<OrderItemDto> Items);
 
@@ -44,3 +53,11 @@ public record OrderItemDto(
     int Quantity,
     decimal UnitPrice,
     decimal LineTotal);
+
+public record DailySalesDto(string Label, decimal Revenue, int OrderCount);
+
+public record TopProductDto(string ProductName, int Quantity, decimal Revenue);
+
+public record OrderAnalyticsDto(
+    IReadOnlyList<DailySalesDto> DailySales,
+    IReadOnlyList<TopProductDto> TopProducts);

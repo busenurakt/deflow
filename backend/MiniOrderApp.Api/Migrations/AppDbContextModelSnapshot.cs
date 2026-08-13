@@ -28,6 +28,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 .HasMaxLength(160)
                 .HasColumnType("TEXT");
 
+            entity.Property<string>("Status")
+                .IsRequired()
+                .HasMaxLength(40)
+                .HasColumnType("TEXT");
+
             entity.Property<decimal>("TotalAmount")
                 .HasColumnType("decimal(18,2)");
 
@@ -77,6 +82,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             entity.Property<int>("Id")
                 .ValueGeneratedOnAdd()
                 .HasColumnType("INTEGER");
+
+            entity.Property<string>("Category")
+                .IsRequired()
+                .HasMaxLength(80)
+                .HasColumnType("TEXT");
 
             entity.Property<string>("Name")
                 .IsRequired()

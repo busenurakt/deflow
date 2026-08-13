@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownUp,
+  BarChart3,
   Boxes,
   CheckCircle2,
+  CheckSquare,
   Minus,
   Package,
   PackageSearch,
@@ -14,6 +16,7 @@ import {
   ShoppingCart,
   SlidersHorizontal,
   Sparkles,
+  Tags,
   TrendingUp,
   Trash2,
   UserRound,
@@ -46,6 +49,8 @@ const stockFilters = [
   { key: "critical", label: "Kritik" },
   { key: "healthy", label: "Rahat" }
 ];
+
+const orderStatuses = ["Hazırlanıyor", "Tamamlandı", "İptal edildi"];
 
 const customerSuggestions = ["Example Customer", "Kurumsal Müşteri", "Perakende Müşteri"];
 
@@ -94,6 +99,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState(getActiveTabFromHash);
   const [productsVersion, setProductsVersion] = useState(0);
   const [ordersVersion, setOrdersVersion] = useState(0);
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
     function syncTabFromHash() {
@@ -108,6 +114,10 @@ export default function App() {
   function refreshData() {
     setProductsVersion((version) => version + 1);
     setOrdersVersion((version) => version + 1);
+  }
+
+  function showToast(type, text) {
+    setToast({ id: Date.now(), type, text });
   }
 
   function navigateToTab(tabKey) {
@@ -155,16 +165,18 @@ export default function App() {
       <OverviewStrip productsVersion={productsVersion} ordersVersion={ordersVersion} />
 
       <div className="page-frame" key={activeTab}>
-        {activeTab === "products" && <ProductList version={productsVersion} />}
-        {activeTab === "create" && <CreateOrder onOrderCreated={handleOrderCreated} productsVersion={productsVersion} />}
-        {activeTab === "orders" && <OrderList version={ordersVersion} />}
+        {activeTab === "products" && <ProductList notify={showToast} onDataChanged={refreshData} version={productsVersion} />}
+        {activeTab === "create" && <CreateOrder notify={showToast} onOrderCreated={handleOrderCreated} productsVersion={productsVersion} />}
+        {activeTab === "orders" && <OrderList notify={showToast} onDataChanged={refreshData} version={ordersVersion} />}
       </div>
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </main>
   );
 }
 
 function OverviewStrip({ productsVersion, ordersVersion }) {
-  const [snapshot, setSnapshot] = useState({ products: [], orders: [], status: "loading", error: "" });
+  const [snapshot, setSnapshot] = useState({ products: [], orders: [], analytics: { dailySales: [], topProducts: [] }, status: "loading", error: "" });
 
   useEffect(() => {
     let ignore = false;
@@ -173,13 +185,13 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
       setSnapshot((current) => ({ ...current, status: "loading", error: "" }));
 
       try {
-        const [products, orders] = await Promise.all([fetchJson("/products"), fetchJson("/orders")]);
+        const [products, orders, analytics] = await Promise.all([fetchJson("/products"), fetchJson("/orders"), fetchJson("/orders/analytics")]);
         if (!ignore) {
-          setSnapshot({ products, orders, status: "ready", error: "" });
+          setSnapshot({ products, orders, analytics, status: "ready", error: "" });
         }
       } catch (err) {
         if (!ignore) {
-          setSnapshot({ products: [], orders: [], status: "error", error: err.message });
+          setSnapshot({ products: [], orders: [], analytics: { dailySales: [], topProducts: [] }, status: "error", error: err.message });
         }
       }
     }
@@ -191,10 +203,12 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
   }, [productsVersion, ordersVersion]);
 
   const productStats = calculateProductStats(snapshot.products);
-  const revenue = snapshot.orders.reduce((sum, order) => sum + order.totalAmount, 0);
-  const unitsSold = snapshot.orders.reduce((sum, order) => sum + order.totalQuantity, 0);
+  const activeOrders = snapshot.orders.filter((order) => order.status !== "İptal edildi");
+  const revenue = activeOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+  const unitsSold = activeOrders.reduce((sum, order) => sum + order.totalQuantity, 0);
   const criticalProducts = snapshot.products.filter((product) => product.stockQuantity <= 10);
   const latestOrder = snapshot.orders[0];
+  const maxDailyRevenue = Math.max(...snapshot.analytics.dailySales.map((day) => day.revenue), 1);
 
   return (
     <>
@@ -231,17 +245,74 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
           detail="Ortalama sipariş tutarı"
         />
       </section>
+
+      <section className="analytics-strip" aria-label="Satış analitiği">
+        <div className="analytics-card">
+          <div className="analytics-title">
+            <BarChart3 size={18} />
+            <span>Günlük satış</span>
+          </div>
+          <div className="mini-chart">
+            {snapshot.analytics.dailySales.length === 0 && <span className="muted">Henüz grafik verisi yok.</span>}
+            {snapshot.analytics.dailySales.map((day) => (
+              <div className="bar-item" key={day.label}>
+                <span style={{ height: `${Math.max((day.revenue / maxDailyRevenue) * 100, 10)}%` }} />
+                <small>{day.label}</small>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="analytics-card">
+          <div className="analytics-title">
+            <CheckSquare size={18} />
+            <span>Çok satanlar</span>
+          </div>
+          <div className="top-products">
+            {snapshot.analytics.topProducts.length === 0 && <span className="muted">Henüz satış verisi yok.</span>}
+            {snapshot.analytics.topProducts.map((product) => (
+              <div className="top-product" key={product.productName}>
+                <span>{product.productName}</span>
+                <strong>{product.quantity} adet</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </>
   );
 }
 
-function ProductList({ version }) {
+function ProductList({ notify, onDataChanged, version }) {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("name");
   const [stockFilter, setStockFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadCategories() {
+      try {
+        const data = await fetchJson("/products/categories");
+        if (!ignore) {
+          setCategories(data);
+        }
+      } catch {
+        if (!ignore) {
+          setCategories([]);
+        }
+      }
+    }
+
+    loadCategories();
+    return () => {
+      ignore = true;
+    };
+  }, [version]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -250,7 +321,10 @@ function ProductList({ version }) {
       setError("");
 
       try {
-        const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+        const params = new URLSearchParams();
+        if (search.trim()) params.set("search", search.trim());
+        if (categoryFilter !== "all") params.set("category", categoryFilter);
+        const query = params.toString() ? `?${params}` : "";
         const data = await fetchJson(`/products${query}`, { signal: controller.signal });
         setProducts(data);
         setStatus("ready");
@@ -266,7 +340,7 @@ function ProductList({ version }) {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [search, version]);
+  }, [categoryFilter, search, version]);
 
   const displayedProducts = useMemo(() => {
     return [...products]
@@ -283,12 +357,26 @@ function ProductList({ version }) {
   }, [products, sortBy, stockFilter]);
 
   const stats = calculateProductStats(displayedProducts);
-  const hasActiveFilters = search.trim().length > 0 || stockFilter !== "all";
+  const hasActiveFilters = search.trim().length > 0 || stockFilter !== "all" || categoryFilter !== "all";
 
   function clearCatalogFilters() {
     setSearch("");
     setSortBy("name");
     setStockFilter("all");
+    setCategoryFilter("all");
+  }
+
+  async function updateStock(productId, stockQuantity) {
+    try {
+      await fetchJson(`/products/${productId}/stock`, {
+        method: "PATCH",
+        body: JSON.stringify({ stockQuantity })
+      });
+      notify("success", "Stok güncellendi.");
+      onDataChanged();
+    } catch (err) {
+      notify("error", err.message);
+    }
   }
 
   return (
@@ -338,6 +426,18 @@ function ProductList({ version }) {
               ))}
             </select>
           </label>
+
+          <label className="select-field">
+            <Tags size={16} />
+            <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="Kategori filtresi">
+              <option value="all">Kategori: Tümü</option>
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  Kategori: {category}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
@@ -354,16 +454,30 @@ function ProductList({ version }) {
 
       <div className="product-grid">
         {displayedProducts.map((product, index) => (
-          <ProductCard index={index} key={product.id} product={product} />
+          <ProductCard index={index} key={product.id} onStockUpdate={updateStock} product={product} />
         ))}
       </div>
     </section>
   );
 }
 
-function ProductCard({ product, index }) {
+function ProductCard({ product, index, onStockUpdate }) {
+  const [stockDraft, setStockDraft] = useState(product.stockQuantity);
+  const [isSaving, setIsSaving] = useState(false);
   const tone = stockTone(product.stockQuantity);
   const stockPercentage = (Math.min(product.stockQuantity, 30) / 30) * 100;
+  const hasStockChange = Number(stockDraft) !== product.stockQuantity;
+
+  useEffect(() => {
+    setStockDraft(product.stockQuantity);
+  }, [product.stockQuantity]);
+
+  async function saveStock() {
+    const nextStock = Math.max(0, Number(stockDraft || 0));
+    setIsSaving(true);
+    await onStockUpdate(product.id, nextStock);
+    setIsSaving(false);
+  }
 
   return (
     <article className={`product-card ${tone}`} style={{ "--stock-level": `${stockPercentage}%`, "--delay": `${index * 60}ms` }}>
@@ -374,6 +488,7 @@ function ProductCard({ product, index }) {
 
       <div className="product-title">
         <h3>{product.name}</h3>
+        <span>{product.category}</span>
         <p>{currencyFormatter.format(product.price)}</p>
       </div>
 
@@ -389,12 +504,18 @@ function ProductCard({ product, index }) {
           <span>Durum</span>
           <span>{product.stockQuantity > 0 ? "Satışa açık" : "Satış kapalı"}</span>
         </div>
+        <div className="stock-edit">
+          <input aria-label={`${product.name} stok miktarı`} min="0" type="number" value={stockDraft} onChange={(event) => setStockDraft(event.target.value)} />
+          <button disabled={!hasStockChange || isSaving} onClick={saveStock} type="button">
+            {isSaving ? "..." : "Güncelle"}
+          </button>
+        </div>
       </div>
     </article>
   );
 }
 
-function CreateOrder({ onOrderCreated, productsVersion }) {
+function CreateOrder({ notify, onOrderCreated, productsVersion }) {
   const [products, setProducts] = useState([]);
   const [customerName, setCustomerName] = useState("");
   const [quantities, setQuantities] = useState({});
@@ -443,6 +564,8 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
   const selectedQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
   const canSubmit = customerName.trim().length >= 2 && selectedItems.length > 0 && status !== "submitting";
   const hasCriticalSelection = selectedLines.some((line) => line.product && line.product.stockQuantity <= 10);
+  const customerError = customerName.length > 0 && customerName.trim().length < 2 ? "En az 2 karakter gir." : "";
+  const cartError = customerName.trim().length >= 2 && selectedItems.length === 0 ? "Sepete en az bir ürün ekle." : "";
   const submitLabel = status === "submitting"
     ? "Kaydediliyor..."
     : customerName.trim().length < 2
@@ -491,10 +614,12 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
       setQuantities({});
       setStatus("ready");
       setMessage({ type: "success", text: "Sipariş başarıyla oluşturuldu." });
+      notify("success", "Sipariş başarıyla oluşturuldu.");
       onOrderCreated();
     } catch (err) {
       setStatus("ready");
       setMessage({ type: "error", text: err.message });
+      notify("error", err.message);
     }
   }
 
@@ -523,6 +648,7 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
               Müşteri adı
             </label>
             <input id="customer-name" value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Örn. Example Customer" />
+            {customerError && <span className="field-error">{customerError}</span>}
             <div className="suggestion-row">
               {customerSuggestions.map((customer) => (
                 <button className={customerName === customer ? "active" : ""} key={customer} type="button" onClick={() => setCustomerName(customer)}>
@@ -587,6 +713,7 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
               </div>
             ))}
           </div>
+          {cartError && <span className="field-error">{cartError}</span>}
           {selectedItems.length > 0 && (
             <button className="clear-cart" type="button" onClick={clearCart}>
               <Trash2 size={16} />
@@ -603,9 +730,10 @@ function CreateOrder({ onOrderCreated, productsVersion }) {
   );
 }
 
-function OrderList({ version }) {
+function OrderList({ notify, onDataChanged, version }) {
   const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("all");
   const [status, setStatus] = useState("loading");
   const [detailStatus, setDetailStatus] = useState("idle");
   const [error, setError] = useState("");
@@ -618,7 +746,8 @@ function OrderList({ version }) {
       setError("");
 
       try {
-        const data = await fetchJson("/orders");
+        const query = statusFilter === "all" ? "" : `?status=${encodeURIComponent(statusFilter)}`;
+        const data = await fetchJson(`/orders${query}`);
         if (!ignore) {
           setOrders(data);
           setStatus("ready");
@@ -635,7 +764,7 @@ function OrderList({ version }) {
     return () => {
       ignore = true;
     };
-  }, [version]);
+  }, [statusFilter, version]);
 
   async function openOrder(orderId) {
     setDetailStatus("loading");
@@ -651,17 +780,73 @@ function OrderList({ version }) {
     }
   }
 
+  async function updateSelectedStatus(nextStatus) {
+    if (!selectedOrder) return;
+
+    try {
+      const updatedOrder = await fetchJson(`/orders/${selectedOrder.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus })
+      });
+      setSelectedOrder(updatedOrder);
+      notify("success", "Sipariş durumu güncellendi.");
+      onDataChanged();
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function cancelSelectedOrder() {
+    if (!selectedOrder) return;
+
+    try {
+      const updatedOrder = await fetchJson(`/orders/${selectedOrder.id}/cancel`, { method: "POST" });
+      setSelectedOrder(updatedOrder);
+      notify("success", "Sipariş iptal edildi, stok geri alındı.");
+      onDataChanged();
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function deleteSelectedOrder() {
+    if (!selectedOrder) return;
+
+    try {
+      await fetchJson(`/orders/${selectedOrder.id}`, { method: "DELETE" });
+      setSelectedOrder(null);
+      setDetailStatus("idle");
+      notify("success", "Sipariş silindi.");
+      onDataChanged();
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
   const orderTotal = orders.reduce((sum, order) => sum + order.totalAmount, 0);
 
   return (
-    <section className="page-section two-column">
-      <div>
+    <section className="page-section">
+      <div className="orders-shell">
         <div className="section-header">
           <div>
             <p className="eyebrow">Kayıtlar</p>
             <h2>Sipariş geçmişi</h2>
           </div>
-          <div className="total-chip">{currencyFormatter.format(orderTotal)}</div>
+          <div className="orders-actions">
+            <label className="select-field compact">
+              <SlidersHorizontal size={16} />
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Sipariş durumu filtresi">
+                <option value="all">Durum: Tümü</option>
+                {orderStatuses.map((orderStatus) => (
+                  <option key={orderStatus} value={orderStatus}>
+                    Durum: {orderStatus}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="total-chip">{currencyFormatter.format(orderTotal)}</div>
+          </div>
         </div>
 
         <StatusBlock status={status} error={error} empty={!orders.length} emptyText="Henüz sipariş yok." />
@@ -676,6 +861,7 @@ function OrderList({ version }) {
                   <small>{dateFormatter.format(new Date(order.createdAtUtc))}</small>
                 </span>
               </span>
+              <span className={`status-pill ${statusClass(order.status)}`}>{order.status}</span>
               <span className="order-row-total">
                 <strong>{currencyFormatter.format(order.totalAmount)}</strong>
                 <small>{order.totalQuantity} adet</small>
@@ -685,22 +871,63 @@ function OrderList({ version }) {
         </div>
       </div>
 
-      <aside className="detail-panel">
-        <div className="detail-title">
-          <ReceiptText size={19} />
-          <h2>Sipariş detayı</h2>
+      <OrderDetailModal
+        detailStatus={detailStatus}
+        onCancel={cancelSelectedOrder}
+        onClose={() => setSelectedOrder(null)}
+        onDelete={deleteSelectedOrder}
+        onStatusChange={updateSelectedStatus}
+        order={selectedOrder}
+      />
+    </section>
+  );
+}
+
+function statusClass(status) {
+  if (status === "Tamamlandı") return "success";
+  if (status === "İptal edildi") return "danger";
+  return "warning";
+}
+
+function OrderDetailModal({ detailStatus, onCancel, onClose, onDelete, onStatusChange, order }) {
+  if (!order && detailStatus !== "loading") {
+    return null;
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <aside className="detail-modal" role="dialog" aria-modal="true" aria-label="Sipariş detayı">
+        <div className="modal-head">
+          <div className="detail-title">
+            <ReceiptText size={19} />
+            <h2>Sipariş detayı</h2>
+          </div>
+          <button className="icon-action" onClick={onClose} type="button" aria-label="Detayı kapat">
+            <X size={18} />
+          </button>
         </div>
-        {detailStatus === "idle" && <EmptyDetail />}
+
         {detailStatus === "loading" && <StatusBlock status="loading" />}
-        {selectedOrder && (
+
+        {order && (
           <>
             <div className="detail-summary">
-              <strong>#{selectedOrder.id} - {selectedOrder.customerName}</strong>
-              <span>{currencyFormatter.format(selectedOrder.totalAmount)}</span>
+              <strong>#{order.id} - {order.customerName}</strong>
+              <span>{currencyFormatter.format(order.totalAmount)}</span>
             </div>
+            <label className="select-field">
+              <SlidersHorizontal size={16} />
+              <select value={order.status} onChange={(event) => onStatusChange(event.target.value)} disabled={order.status === "İptal edildi"}>
+                {orderStatuses.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="detail-lines">
-              {selectedOrder.items.map((item) => (
-                <div className="detail-line" key={`${selectedOrder.id}-${item.productId}`}>
+              {order.items.map((item) => (
+                <div className="detail-line" key={`${order.id}-${item.productId}`}>
                   <span>
                     <strong>{item.productName}</strong>
                     <small>{item.productStockCode}</small>
@@ -710,10 +937,43 @@ function OrderList({ version }) {
                 </div>
               ))}
             </div>
+            <div className="modal-actions">
+              <button className="clear-cart" disabled={order.status === "İptal edildi"} onClick={onCancel} type="button">
+                <X size={16} />
+                <span>İptal et</span>
+              </button>
+              <button className="danger-action" onClick={onDelete} type="button">
+                <Trash2 size={16} />
+                <span>Sil</span>
+              </button>
+            </div>
           </>
         )}
       </aside>
-    </section>
+    </div>
+  );
+}
+
+function Toast({ toast, onClose }) {
+  useEffect(() => {
+    if (!toast) return undefined;
+
+    const timeoutId = setTimeout(onClose, 3200);
+    return () => clearTimeout(timeoutId);
+  }, [onClose, toast]);
+
+  if (!toast) return null;
+
+  const isError = toast.type === "error";
+
+  return (
+    <div className={`toast ${isError ? "error" : "success"}`} role="status">
+      {isError ? <AlertTriangle size={17} /> : <CheckCircle2 size={17} />}
+      <span>{toast.text}</span>
+      <button onClick={onClose} type="button" aria-label="Bildirimi kapat">
+        <X size={15} />
+      </button>
+    </div>
   );
 }
 

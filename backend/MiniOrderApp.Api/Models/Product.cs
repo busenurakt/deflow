@@ -14,6 +14,10 @@ public class Product
     [MaxLength(160)]
     public string Name { get; set; } = string.Empty;
 
+    [Required]
+    [MaxLength(80)]
+    public string Category { get; set; } = string.Empty;
+
     [Range(0, double.MaxValue)]
     public decimal Price { get; set; }
 

@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(product => product.StockCode).IsUnique();
             entity.Property(product => product.Name).HasMaxLength(160).IsRequired();
             entity.Property(product => product.StockCode).HasMaxLength(40).IsRequired();
+            entity.Property(product => product.Category).HasMaxLength(80).IsRequired();
             entity.Property(product => product.Price).HasColumnType("decimal(18,2)");
             entity.ToTable(table =>
             {
@@ -27,6 +28,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Order>(entity =>
         {
             entity.Property(order => order.CustomerName).HasMaxLength(160).IsRequired();
+            entity.Property(order => order.Status).HasMaxLength(40).IsRequired();
             entity.Property(order => order.TotalAmount).HasColumnType("decimal(18,2)");
             entity.HasMany(order => order.Items)
                 .WithOne(item => item.Order)

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using MiniOrderApp.Api.Data;
 using MiniOrderApp.Api.Dtos;
+using MiniOrderApp.Api.Models;
 using MiniOrderApp.Api.Services;
 using Xunit;
 
@@ -56,11 +57,52 @@ public class OrderServiceTests
         var order = await fixture.DbContext.Orders.Include(order => order.Items).SingleAsync();
 
         Assert.True(result.Succeeded);
+        Assert.Equal(OrderStatuses.Preparing, order.Status);
         Assert.Equal(10, keyboard.StockQuantity);
         Assert.Equal(26, mouse.StockQuantity);
         Assert.Equal(8020m, order.TotalAmount);
         Assert.Equal(2450m, order.Items.Single(item => item.ProductId == 1).UnitPrice);
         Assert.Equal(2, order.Items.Count);
+    }
+
+    [Fact]
+    public async Task CancelOrder_WhenOrderIsActive_RestoresStockAndMarksOrderCancelled()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var service = fixture.CreateOrderService();
+
+        var created = await service.CreateOrderAsync(
+            new CreateOrderRequest
+            {
+                CustomerName = "Example Customer",
+                Items = [new CreateOrderItemRequest { ProductId = 1, Quantity = 2 }]
+            },
+            CancellationToken.None);
+
+        var cancelled = await service.CancelOrderAsync(created.Value!.Id, CancellationToken.None);
+        var keyboard = await fixture.DbContext.Products.SingleAsync(product => product.Id == 1);
+
+        Assert.True(cancelled.Succeeded);
+        Assert.Equal(OrderStatuses.Cancelled, cancelled.Value!.Status);
+        Assert.Equal(12, keyboard.StockQuantity);
+    }
+
+    [Fact]
+    public async Task UpdateProductStock_WhenProductExists_ChangesStockQuantity()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var productService = fixture.CreateProductService();
+
+        var result = await productService.UpdateProductStockAsync(
+            1,
+            new UpdateProductStockRequest { StockQuantity = 44 },
+            CancellationToken.None);
+
+        var keyboard = await fixture.DbContext.Products.SingleAsync(product => product.Id == 1);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(44, result.Value!.StockQuantity);
+        Assert.Equal(44, keyboard.StockQuantity);
     }
 
     private sealed class TestFixture : IAsyncDisposable
@@ -94,8 +136,13 @@ public class OrderServiceTests
 
         public OrderService CreateOrderService()
         {
-            var productService = new ProductService(DbContext, _cache);
+            var productService = CreateProductService();
             return new OrderService(DbContext, productService);
+        }
+
+        public ProductService CreateProductService()
+        {
+            return new ProductService(DbContext, _cache);
         }
 
         public async ValueTask DisposeAsync()

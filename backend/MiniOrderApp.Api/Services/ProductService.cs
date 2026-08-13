@@ -13,12 +13,15 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache) : IProdu
     private const string ProductListCachePrefix = "products:list";
     private const string ProductDetailCachePrefix = "products:detail";
 
-    public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(string? search, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(string? search, string? category, CancellationToken cancellationToken)
     {
         var normalizedSearch = string.IsNullOrWhiteSpace(search)
             ? string.Empty
             : search.Trim().ToLowerInvariant();
-        var cacheKey = $"{ProductListCachePrefix}:{normalizedSearch}";
+        var normalizedCategory = string.IsNullOrWhiteSpace(category)
+            ? string.Empty
+            : category.Trim().ToLowerInvariant();
+        var cacheKey = $"{ProductListCachePrefix}:{normalizedSearch}:{normalizedCategory}";
         ProductCacheKeys.TryAdd(cacheKey, 0);
 
         return await cache.GetOrCreateAsync(cacheKey, async entry =>
@@ -30,7 +33,13 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache) : IProdu
             {
                 query = query.Where(product =>
                     product.Name.ToLower().Contains(normalizedSearch) ||
-                    product.StockCode.ToLower().Contains(normalizedSearch));
+                    product.StockCode.ToLower().Contains(normalizedSearch) ||
+                    product.Category.ToLower().Contains(normalizedSearch));
+            }
+
+            if (!string.IsNullOrWhiteSpace(normalizedCategory))
+            {
+                query = query.Where(product => product.Category.ToLower() == normalizedCategory);
             }
 
             return await query
@@ -39,10 +48,21 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache) : IProdu
                     product.Id,
                     product.StockCode,
                     product.Name,
+                    product.Category,
                     product.Price,
                     product.StockQuantity))
                 .ToListAsync(cancellationToken);
         }) ?? [];
+    }
+
+    public async Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken)
+    {
+        return await dbContext.Products
+            .AsNoTracking()
+            .Select(product => product.Category)
+            .Distinct()
+            .OrderBy(category => category)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<ProductDto?> GetProductByIdAsync(int id, CancellationToken cancellationToken)
@@ -61,10 +81,35 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache) : IProdu
                     product.Id,
                     product.StockCode,
                     product.Name,
+                    product.Category,
                     product.Price,
                     product.StockQuantity))
                 .SingleOrDefaultAsync(cancellationToken);
         });
+    }
+
+    public async Task<ServiceResult<ProductDto>> UpdateProductStockAsync(
+        int id,
+        UpdateProductStockRequest request,
+        CancellationToken cancellationToken)
+    {
+        var product = await dbContext.Products.SingleOrDefaultAsync(product => product.Id == id, cancellationToken);
+        if (product is null)
+        {
+            return ServiceResult<ProductDto>.Failure("Product not found.", ServiceErrorType.NotFound);
+        }
+
+        product.StockQuantity = request.StockQuantity;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        ClearProductCache();
+
+        return ServiceResult<ProductDto>.Success(new ProductDto(
+            product.Id,
+            product.StockCode,
+            product.Name,
+            product.Category,
+            product.Price,
+            product.StockQuantity));
     }
 
     public void ClearProductCache()

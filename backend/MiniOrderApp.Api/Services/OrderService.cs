@@ -66,7 +66,8 @@ public class OrderService(
         var order = new Order
         {
             CustomerName = request.CustomerName.Trim(),
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = DateTime.UtcNow,
+            Status = OrderStatuses.Preparing
         };
 
         foreach (var item in normalizedItems)
@@ -96,15 +97,24 @@ public class OrderService(
         return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
     }
 
-    public async Task<IReadOnlyList<OrderSummaryDto>> GetOrdersAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OrderSummaryDto>> GetOrdersAsync(string? status, CancellationToken cancellationToken)
     {
-        return await dbContext.Orders
+        var query = dbContext.Orders.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalizedStatus = status.Trim().ToLowerInvariant();
+            query = query.Where(order => order.Status.ToLower() == normalizedStatus);
+        }
+
+        return await query
             .AsNoTracking()
             .OrderByDescending(order => order.CreatedAtUtc)
             .Select(order => new OrderSummaryDto(
                 order.Id,
                 order.CustomerName,
                 order.CreatedAtUtc,
+                order.Status,
                 order.TotalAmount,
                 order.Items.Sum(item => item.Quantity)))
             .ToListAsync(cancellationToken);
@@ -120,6 +130,7 @@ public class OrderService(
                 order.Id,
                 order.CustomerName,
                 order.CreatedAtUtc,
+                order.Status,
                 order.TotalAmount,
                 order.Items
                     .OrderBy(item => item.ProductName)
@@ -134,12 +145,166 @@ public class OrderService(
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<ServiceResult<OrderDetailDto>> UpdateOrderStatusAsync(
+        int id,
+        UpdateOrderStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var requestedStatus = request.Status.Trim();
+        if (!OrderStatuses.All.Contains(requestedStatus))
+        {
+            return ServiceResult<OrderDetailDto>.Failure("Invalid order status.", ServiceErrorType.Validation);
+        }
+
+        var order = await dbContext.Orders
+            .Include(order => order.Items)
+            .SingleOrDefaultAsync(order => order.Id == id, cancellationToken);
+
+        if (order is null)
+        {
+            return ServiceResult<OrderDetailDto>.Failure("Order not found.", ServiceErrorType.NotFound);
+        }
+
+        if (order.Status == requestedStatus)
+        {
+            return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
+        }
+
+        if (requestedStatus == OrderStatuses.Cancelled)
+        {
+            return await CancelOrderAsync(id, cancellationToken);
+        }
+
+        if (order.Status == OrderStatuses.Cancelled)
+        {
+            return ServiceResult<OrderDetailDto>.Failure("Cancelled orders cannot be re-opened.", ServiceErrorType.Conflict);
+        }
+
+        order.Status = requestedStatus;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
+    }
+
+    public async Task<ServiceResult<OrderDetailDto>> CancelOrderAsync(int id, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var order = await dbContext.Orders
+            .Include(order => order.Items)
+            .SingleOrDefaultAsync(order => order.Id == id, cancellationToken);
+
+        if (order is null)
+        {
+            return ServiceResult<OrderDetailDto>.Failure("Order not found.", ServiceErrorType.NotFound);
+        }
+
+        if (order.Status == OrderStatuses.Cancelled)
+        {
+            return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
+        }
+
+        var productIds = order.Items.Select(item => item.ProductId).ToList();
+        var products = await dbContext.Products
+            .Where(product => productIds.Contains(product.Id))
+            .ToDictionaryAsync(product => product.Id, cancellationToken);
+
+        foreach (var item in order.Items)
+        {
+            if (products.TryGetValue(item.ProductId, out var product))
+            {
+                product.StockQuantity += item.Quantity;
+            }
+        }
+
+        order.Status = OrderStatuses.Cancelled;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        productService.ClearProductCache();
+
+        return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
+    }
+
+    public async Task<ServiceResult<bool>> DeleteOrderAsync(int id, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var order = await dbContext.Orders
+            .Include(order => order.Items)
+            .SingleOrDefaultAsync(order => order.Id == id, cancellationToken);
+
+        if (order is null)
+        {
+            return ServiceResult<bool>.Failure("Order not found.", ServiceErrorType.NotFound);
+        }
+
+        if (order.Status != OrderStatuses.Cancelled)
+        {
+            var productIds = order.Items.Select(item => item.ProductId).ToList();
+            var products = await dbContext.Products
+                .Where(product => productIds.Contains(product.Id))
+                .ToDictionaryAsync(product => product.Id, cancellationToken);
+
+            foreach (var item in order.Items)
+            {
+                if (products.TryGetValue(item.ProductId, out var product))
+                {
+                    product.StockQuantity += item.Quantity;
+                }
+            }
+        }
+
+        dbContext.Orders.Remove(order);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        productService.ClearProductCache();
+
+        return ServiceResult<bool>.Success(true);
+    }
+
+    public async Task<OrderAnalyticsDto> GetAnalyticsAsync(CancellationToken cancellationToken)
+    {
+        var activeOrders = await dbContext.Orders
+            .AsNoTracking()
+            .Include(order => order.Items)
+            .Where(order => order.Status != OrderStatuses.Cancelled)
+            .OrderByDescending(order => order.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        var dailySales = activeOrders
+            .GroupBy(order => order.CreatedAtUtc.Date)
+            .OrderBy(group => group.Key)
+            .TakeLast(7)
+            .Select(group => new DailySalesDto(
+                group.Key.ToString("dd MMM"),
+                group.Sum(order => order.TotalAmount),
+                group.Count()))
+            .ToList();
+
+        var topProducts = activeOrders
+            .SelectMany(order => order.Items)
+            .GroupBy(item => item.ProductName)
+            .Select(group => new TopProductDto(
+                group.Key,
+                group.Sum(item => item.Quantity),
+                group.Sum(item => item.LineTotal)))
+            .OrderByDescending(product => product.Quantity)
+            .ThenByDescending(product => product.Revenue)
+            .Take(5)
+            .ToList();
+
+        return new OrderAnalyticsDto(dailySales, topProducts);
+    }
+
     private static OrderDetailDto MapOrderDetail(Order order)
     {
         return new OrderDetailDto(
             order.Id,
             order.CustomerName,
             order.CreatedAtUtc,
+            order.Status,
             order.TotalAmount,
             order.Items
                 .OrderBy(item => item.ProductName)
