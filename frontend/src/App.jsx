@@ -310,39 +310,32 @@ function LoginScreen({ onLogin }) {
 
         <div className="auth-content">
           <div className="auth-visual" aria-hidden="true">
-            <div className="mock-window">
-              <div className="mock-header">
-                <span />
-                <span />
-                <span />
-              </div>
-              <div className="mock-metrics">
-                <div>
-                  <ReceiptText size={18} />
-                  <strong>48</strong>
-                  <span>Sipariş</span>
-                </div>
-                <div>
-                  <WalletCards size={18} />
-                  <strong>₺92K</strong>
-                  <span>Ciro</span>
-                </div>
-                <div>
-                  <Boxes size={18} />
-                  <strong>312</strong>
-                  <span>Stok</span>
-                </div>
-              </div>
-              <div className="mock-bars">
-                <span style={{ "--bar": "82%" }} />
-                <span style={{ "--bar": "58%" }} />
-                <span style={{ "--bar": "70%" }} />
-              </div>
+            <div className="motion-orbit">
+              <span className="orbit-ring ring-one" />
+              <span className="orbit-ring ring-two" />
+              <span className="orbit-core">
+                <Sparkles size={26} />
+              </span>
+              <span className="orbit-dot dot-one" />
+              <span className="orbit-dot dot-two" />
+              <span className="orbit-dot dot-three" />
             </div>
-            <div className="mock-flow">
-              <span>Yeni sipariş</span>
-              <span>Stok kontrol</span>
-              <span>Fatura hazır</span>
+            <div className="floating-card card-order">
+              <ReceiptText size={18} />
+              <span>Sipariş</span>
+            </div>
+            <div className="floating-card card-stock">
+              <Boxes size={18} />
+              <span>Stok</span>
+            </div>
+            <div className="floating-card card-invoice">
+              <FileText size={18} />
+              <span>Fatura</span>
+            </div>
+            <div className="flow-lines">
+              <span />
+              <span />
+              <span />
             </div>
           </div>
 
