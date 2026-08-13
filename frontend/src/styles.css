@@ -1015,12 +1015,11 @@ h3 {
 .auth-showcase {
   position: relative;
   display: grid;
-  min-height: 560px;
-  grid-template-rows: auto 1fr;
-  justify-items: center;
-  gap: 26px;
+  min-height: 590px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 28px;
   overflow: hidden;
-  padding: 38px 34px 34px;
+  padding: 38px;
   color: #ffffff;
   background:
     linear-gradient(160deg, rgb(14 82 74 / 94%) 0%, rgb(16 111 96 / 88%) 48%, rgb(43 52 46 / 92%) 100%),
@@ -1062,11 +1061,123 @@ h3 {
 }
 
 .auth-showcase h1 {
-  width: min(760px, 100%);
+  width: min(780px, 100%);
   margin: 0 auto;
   color: #ffffff;
   text-align: center;
   text-wrap: balance;
+}
+
+.auth-content {
+  display: grid;
+  grid-template-columns: minmax(330px, 0.92fr) minmax(380px, 0.78fr);
+  gap: 22px;
+  align-items: center;
+  width: 100%;
+}
+
+.auth-visual {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  max-width: 450px;
+  justify-self: end;
+}
+
+.mock-window {
+  display: grid;
+  gap: 18px;
+  min-height: 292px;
+  padding: 18px;
+  color: rgb(255 255 255 / 90%);
+  background: linear-gradient(155deg, rgb(7 50 45 / 58%), rgb(8 31 29 / 44%));
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 8px;
+  box-shadow: 0 22px 60px rgb(4 25 22 / 28%);
+  backdrop-filter: blur(14px);
+}
+
+.mock-header {
+  display: flex;
+  gap: 7px;
+}
+
+.mock-header span {
+  width: 9px;
+  height: 9px;
+  background: rgb(255 255 255 / 52%);
+  border-radius: 999px;
+}
+
+.mock-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.mock-metrics div {
+  display: grid;
+  gap: 6px;
+  min-height: 112px;
+  padding: 12px;
+  align-content: center;
+  background: rgb(255 255 255 / 12%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 8px;
+}
+
+.mock-metrics svg {
+  color: #ffdf91;
+}
+
+.mock-metrics strong {
+  color: #ffffff;
+  font-size: 1.28rem;
+}
+
+.mock-metrics span {
+  color: rgb(255 255 255 / 70%);
+  font-size: 0.76rem;
+  font-weight: 850;
+}
+
+.mock-bars {
+  display: grid;
+  gap: 12px;
+}
+
+.mock-bars span {
+  position: relative;
+  height: 12px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 13%);
+  border-radius: 999px;
+}
+
+.mock-bars span::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--bar);
+  content: "";
+  background: linear-gradient(90deg, #ffdd8a, #81e0c7);
+  border-radius: inherit;
+}
+
+.mock-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.mock-flow span {
+  padding: 9px 11px;
+  color: rgb(255 255 255 / 86%);
+  background: rgb(255 255 255 / 12%);
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 7px;
+  font-size: 0.82rem;
+  font-weight: 900;
 }
 
 .auth-toggle {
@@ -1078,11 +1189,11 @@ h3 {
 .login-panel {
   display: grid;
   align-content: start;
-  align-self: center;
-  width: min(460px, 100%);
+  width: min(430px, 100%);
   gap: 16px;
   padding: 24px;
-  background: rgb(248 252 249 / 72%);
+  justify-self: start;
+  background: rgb(248 252 249 / 76%);
   border-color: rgb(255 255 255 / 42%);
   box-shadow: 0 24px 70px rgb(11 35 30 / 26%);
   backdrop-filter: blur(18px);
@@ -1257,6 +1368,19 @@ h3 {
     min-height: 420px;
   }
 
+  .auth-content {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-visual,
+  .login-panel {
+    justify-self: center;
+  }
+
+  .mock-flow {
+    justify-content: center;
+  }
+
   .order-summary-panel {
     position: static;
   }
@@ -1289,6 +1413,22 @@ h3 {
 
   .stock-edit,
   .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-showcase h1 {
+    font-size: 2rem;
+  }
+
+  .auth-visual {
+    max-width: 100%;
+  }
+
+  .mock-window {
+    min-height: auto;
+  }
+
+  .mock-metrics {
     grid-template-columns: 1fr;
   }
 

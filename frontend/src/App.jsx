@@ -308,7 +308,45 @@ function LoginScreen({ onLogin }) {
       <div className="auth-showcase">
         <h1>Operasyon paneline güvenli giriş</h1>
 
-        <div className="login-panel">
+        <div className="auth-content">
+          <div className="auth-visual" aria-hidden="true">
+            <div className="mock-window">
+              <div className="mock-header">
+                <span />
+                <span />
+                <span />
+              </div>
+              <div className="mock-metrics">
+                <div>
+                  <ReceiptText size={18} />
+                  <strong>48</strong>
+                  <span>Sipariş</span>
+                </div>
+                <div>
+                  <WalletCards size={18} />
+                  <strong>₺92K</strong>
+                  <span>Ciro</span>
+                </div>
+                <div>
+                  <Boxes size={18} />
+                  <strong>312</strong>
+                  <span>Stok</span>
+                </div>
+              </div>
+              <div className="mock-bars">
+                <span style={{ "--bar": "82%" }} />
+                <span style={{ "--bar": "58%" }} />
+                <span style={{ "--bar": "70%" }} />
+              </div>
+            </div>
+            <div className="mock-flow">
+              <span>Yeni sipariş</span>
+              <span>Stok kontrol</span>
+              <span>Fatura hazır</span>
+            </div>
+          </div>
+
+          <div className="login-panel">
           <div className="auth-toggle" role="tablist" aria-label="Kimlik doğrulama modu">
             <button className={mode === "login" ? "active" : ""} type="button" onClick={() => switchMode("login")}>
               <ShieldCheck size={16} />
@@ -366,6 +404,7 @@ function LoginScreen({ onLogin }) {
             <span>satis / Satis123!</span>
             <span>depo / Depo123!</span>
           </div>
+        </div>
         </div>
       </div>
     </section>
