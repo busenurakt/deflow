@@ -306,11 +306,6 @@ function LoginScreen({ onLogin }) {
   return (
     <section className="auth-stage">
       <div className="auth-showcase">
-        <div className="system-badge">
-          <span />
-          Sistem aktif
-        </div>
-
         <div className="auth-content">
           <div className="auth-visual" aria-hidden="true">
             <div className="motion-orbit">
