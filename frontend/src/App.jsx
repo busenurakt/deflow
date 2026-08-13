@@ -307,8 +307,11 @@ function LoginScreen({ onLogin }) {
     <section className="auth-stage">
       <div className="auth-showcase">
         <h1 className="auth-title">
-          <span>Operasyon paneline</span>
-          <strong>güvenli giriş</strong>
+          <span className="title-kicker">
+            <ShieldCheck size={18} />
+            Operasyon Paneli
+          </span>
+          <strong>Güvenli giriş</strong>
         </h1>
 
         <div className="auth-content">
