@@ -311,8 +311,8 @@ function LoginScreen({ onLogin }) {
             <Sparkles size={17} />
           </span>
           <span>
-            <strong>Order Control</strong>
-            <small>Sipariş • Stok • Fatura</small>
+            <strong>Ordexa</strong>
+            <small>Orders • Stock • Invoices</small>
           </span>
         </div>
 
