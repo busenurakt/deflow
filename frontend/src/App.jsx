@@ -311,7 +311,6 @@ function LoginScreen({ onLogin }) {
             <ShieldCheck size={18} />
             Operasyon Paneli
           </span>
-          <strong>Güvenli giriş</strong>
         </h1>
 
         <div className="auth-content">
