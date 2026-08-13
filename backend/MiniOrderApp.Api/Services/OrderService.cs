@@ -7,10 +7,12 @@ namespace MiniOrderApp.Api.Services;
 
 public class OrderService(
     AppDbContext dbContext,
-    IProductService productService) : IOrderService
+    IProductService productService,
+    IAuditService auditService) : IOrderService
 {
     public async Task<ServiceResult<OrderDetailDto>> CreateOrderAsync(
         CreateOrderRequest request,
+        string actor,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.CustomerName))
@@ -63,9 +65,24 @@ public class OrderService(
             }
         }
 
+        string customerName = request.CustomerName.Trim();
+        if (request.CustomerId.HasValue)
+        {
+            var customer = await dbContext.Customers
+                .AsNoTracking()
+                .SingleOrDefaultAsync(customer => customer.Id == request.CustomerId.Value, cancellationToken);
+            if (customer is null)
+            {
+                return ServiceResult<OrderDetailDto>.Failure("Customer not found.", ServiceErrorType.NotFound);
+            }
+
+            customerName = customer.Name;
+        }
+
         var order = new Order
         {
-            CustomerName = request.CustomerName.Trim(),
+            CustomerId = request.CustomerId,
+            CustomerName = customerName,
             CreatedAtUtc = DateTime.UtcNow,
             Status = OrderStatuses.Preparing
         };
@@ -93,6 +110,7 @@ public class OrderService(
         await transaction.CommitAsync(cancellationToken);
 
         productService.ClearProductCache();
+        await auditService.LogAsync("OrderCreated", "Order", order.Id.ToString(), actor, order.CustomerName, cancellationToken);
 
         return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
     }
@@ -112,6 +130,7 @@ public class OrderService(
             .OrderByDescending(order => order.CreatedAtUtc)
             .Select(order => new OrderSummaryDto(
                 order.Id,
+                order.CustomerId,
                 order.CustomerName,
                 order.CreatedAtUtc,
                 order.Status,
@@ -128,6 +147,7 @@ public class OrderService(
             .Where(order => order.Id == id)
             .Select(order => new OrderDetailDto(
                 order.Id,
+                order.CustomerId,
                 order.CustomerName,
                 order.CreatedAtUtc,
                 order.Status,
@@ -148,6 +168,7 @@ public class OrderService(
     public async Task<ServiceResult<OrderDetailDto>> UpdateOrderStatusAsync(
         int id,
         UpdateOrderStatusRequest request,
+        string actor,
         CancellationToken cancellationToken)
     {
         var requestedStatus = request.Status.Trim();
@@ -172,7 +193,7 @@ public class OrderService(
 
         if (requestedStatus == OrderStatuses.Cancelled)
         {
-            return await CancelOrderAsync(id, cancellationToken);
+            return await CancelOrderAsync(id, actor, cancellationToken);
         }
 
         if (order.Status == OrderStatuses.Cancelled)
@@ -182,11 +203,12 @@ public class OrderService(
 
         order.Status = requestedStatus;
         await dbContext.SaveChangesAsync(cancellationToken);
+        await auditService.LogAsync("OrderStatusUpdated", "Order", order.Id.ToString(), actor, requestedStatus, cancellationToken);
 
         return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
     }
 
-    public async Task<ServiceResult<OrderDetailDto>> CancelOrderAsync(int id, CancellationToken cancellationToken)
+    public async Task<ServiceResult<OrderDetailDto>> CancelOrderAsync(int id, string actor, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -222,11 +244,12 @@ public class OrderService(
         await transaction.CommitAsync(cancellationToken);
 
         productService.ClearProductCache();
+        await auditService.LogAsync("OrderCancelled", "Order", order.Id.ToString(), actor, order.CustomerName, cancellationToken);
 
         return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
     }
 
-    public async Task<ServiceResult<bool>> DeleteOrderAsync(int id, CancellationToken cancellationToken)
+    public async Task<ServiceResult<bool>> DeleteOrderAsync(int id, string actor, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -260,6 +283,7 @@ public class OrderService(
         await transaction.CommitAsync(cancellationToken);
 
         productService.ClearProductCache();
+        await auditService.LogAsync("OrderDeleted", "Order", id.ToString(), actor, order.CustomerName, cancellationToken);
 
         return ServiceResult<bool>.Success(true);
     }
@@ -302,6 +326,7 @@ public class OrderService(
     {
         return new OrderDetailDto(
             order.Id,
+            order.CustomerId,
             order.CustomerName,
             order.CreatedAtUtc,
             order.Status,

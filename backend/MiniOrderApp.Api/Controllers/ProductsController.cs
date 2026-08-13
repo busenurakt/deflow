@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using MiniOrderApp.Api.Dtos;
+using MiniOrderApp.Api.Models;
 using MiniOrderApp.Api.Services;
 
 namespace MiniOrderApp.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class ProductsController(IProductService productService) : ControllerBase
+public class ProductsController(IProductService productService, IAuthService authService) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<ProductDto>), StatusCodes.Status200OK)]
@@ -54,7 +55,13 @@ public class ProductsController(IProductService productService) : ControllerBase
         UpdateProductStockRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await productService.UpdateProductStockAsync(id, request, cancellationToken);
+        var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Warehouse], cancellationToken);
+        if (!auth.Succeeded)
+        {
+            return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        }
+
+        var result = await productService.UpdateProductStockAsync(id, request, auth.Value!.DisplayName, cancellationToken);
         if (!result.Succeeded)
         {
             return NotFound(new ProblemDetails
@@ -66,5 +73,40 @@ public class ProductsController(IProductService productService) : ControllerBase
         }
 
         return Ok(result.Value);
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(ProductDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<ProductDto>> CreateProduct(UpsertProductRequest request, CancellationToken cancellationToken)
+    {
+        var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+
+        var result = await productService.CreateProductAsync(request, auth.Value!.DisplayName, cancellationToken);
+        if (!result.Succeeded) return StatusCode(result.ErrorType == ServiceErrorType.Conflict ? 409 : 400, new ProblemDetails { Detail = result.ErrorMessage });
+        return CreatedAtAction(nameof(GetProduct), new { id = result.Value!.Id }, result.Value);
+    }
+
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ProductDto>> UpdateProduct(int id, UpsertProductRequest request, CancellationToken cancellationToken)
+    {
+        var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+
+        var result = await productService.UpdateProductAsync(id, request, auth.Value!.DisplayName, cancellationToken);
+        if (!result.Succeeded) return StatusCode(result.ErrorType == ServiceErrorType.Conflict ? 409 : 404, new ProblemDetails { Detail = result.ErrorMessage });
+        return Ok(result.Value);
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> DeleteProduct(int id, CancellationToken cancellationToken)
+    {
+        var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+
+        var result = await productService.DeleteProductAsync(id, auth.Value!.DisplayName, cancellationToken);
+        if (result.Succeeded) return NoContent();
+        return StatusCode(result.ErrorType == ServiceErrorType.Conflict ? 409 : 404, new ProblemDetails { Detail = result.ErrorMessage });
     }
 }

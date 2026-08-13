@@ -6,6 +6,9 @@ public class Order
 {
     public int Id { get; set; }
 
+    public int? CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+
     [Required]
     [MaxLength(160)]
     public string CustomerName { get; set; } = string.Empty;

@@ -1,6 +1,21 @@
 # Mini Order App
 
-Basit urun listeleme, urun arama, siparis olusturma ve siparis detay goruntuleme uygulamasi.
+Mini Order App; ürün, stok, müşteri, sipariş, fatura, rapor ve yönetim işlemlerini tek panelde toplayan ASP.NET Core + React tabanlı mini ticari yönetim uygulamasıdır.
+
+## Özellikler
+
+- Rol bazlı giriş: Admin, Sales, Warehouse
+- Ürün listeleme, arama, kategori ve stok filtresi
+- Admin ürün ekleme, güncelleme ve güvenli silme
+- Stok güncelleme ve zorunlu işlem gerekçesi
+- Müşteri ekleme, güncelleme, silme ve siparişte gerçek müşteri seçimi
+- Sipariş oluşturma, durum güncelleme, iptal ve admin silme
+- Sipariş detay modalı ve PDF fatura indirme
+- Günlük satış, çok satan ürünler ve özet metrikler
+- Sipariş arama, durum ve tarih filtresi
+- Firma ayarları, audit log ve JSON yedek indirme
+- SQLite migration + seed data
+- xUnit business testleri
 
 ## Teknolojiler
 
@@ -11,25 +26,19 @@ Basit urun listeleme, urun arama, siparis olusturma ve siparis detay goruntuleme
 - Frontend: React + Vite
 - Test: xUnit, EF Core SQLite in-memory
 
-## 1. Uygulama nasil calistirilir?
+## Kurulum
 
 Gereksinimler:
 
 - .NET 8 SDK
-- Node.js 20.19 veya uzeri
+- Node.js 20.19 veya üzeri
 
 Backend:
 
 ```bash
 cd backend/MiniOrderApp.Api
 dotnet restore
-dotnet run
-```
-
-API varsayilan olarak `http://localhost:5000` adresinde calisir. Swagger arayuzu:
-
-```text
-http://localhost:5000/swagger
+dotnet run --urls http://localhost:5000
 ```
 
 Frontend:
@@ -40,94 +49,62 @@ npm install
 npm run dev
 ```
 
-React uygulamasi varsayilan olarak `http://localhost:5173` adresinde calisir.
+Uygulama:
 
-Testler:
+```text
+http://localhost:5173
+```
+
+Swagger:
+
+```text
+http://localhost:5000/swagger
+```
+
+## Demo Kullanıcılar
+
+```text
+admin / Admin123!   -> tüm yönetim yetkileri
+satis / Satis123!   -> müşteri ve sipariş işlemleri
+depo  / Depo123!    -> stok ve sipariş durumu işlemleri
+```
+
+## Test
 
 ```bash
 cd backend/MiniOrderApp.Tests
 dotnet test
 ```
 
-Not: Backend calisirken tekrar build veya test alirsaniz Windows dosya kilidi nedeniyle hata gorebilirsiniz. Bu durumda calisan API terminalini durdurup komutu tekrar calistirin.
+## Temel API Endpointleri
 
-Veritabani uygulama ilk acildiginda migration ile olusturulur ve en az 5 ornek urun seed edilir.
-
-## API endpointleri
-
+- `POST /api/auth/login`
+- `GET /api/auth/me`
 - `GET /api/products`
-- `GET /api/products?search=keyboard`
-- `GET /api/products/{id}`
+- `POST /api/products`
+- `PUT /api/products/{id}`
+- `PATCH /api/products/{id}/stock`
+- `DELETE /api/products/{id}`
+- `GET /api/customers`
+- `POST /api/customers`
+- `PUT /api/customers/{id}`
+- `DELETE /api/customers/{id}`
 - `POST /api/orders`
 - `GET /api/orders`
 - `GET /api/orders/{id}`
+- `PATCH /api/orders/{id}/status`
+- `POST /api/orders/{id}/cancel`
+- `GET /api/orders/{id}/invoice`
+- `GET /api/orders/analytics`
+- `GET /api/admin/audit`
+- `GET /api/admin/backup`
+- `GET /api/admin/settings`
+- `PUT /api/admin/settings`
 
-Ornek siparis istegi:
+## Mimari Notlar
 
-```json
-{
-  "customerName": "Example Customer",
-  "items": [
-    { "productId": 1, "quantity": 2 },
-    { "productId": 2, "quantity": 4 }
-  ]
-}
-```
+Controller katmanı HTTP giriş-çıkışından sorumludur. Business kuralları service sınıflarında tutulur. `OrderService` sipariş ve stok bütünlüğünü transaction ile korur. `ProductService` sık okunan ürün listelerini kısa süreli cache'ler ve stok/ürün değişimlerinde cache'i temizler.
 
-## 2. Problemi hangi parcalara ayirdiniz?
+Sipariş kalemlerinde ürün adı, stok kodu ve birim fiyat snapshot olarak saklanır. Böylece ürün bilgisi sonradan değişse bile geçmiş siparişin tutarı ve faturası bozulmaz.
 
-Problemi dort parcaya ayirdim:
-
-- Urunlerin listelenmesi, detayinin getirilmesi ve aranmasi
-- Siparis olusturma kurallari
-- Siparis listesi ve siparis detayi
-- React ekranlari ve API hata/loading durumlari
-
-Backend tarafinda controller'lar HTTP giris cikisindan, service siniflari business kurallarindan, DbContext ise veri modelinden sorumludur.
-
-## 3. Database modelini neden bu sekilde olusturdunuz?
-
-Uc ana tablo kullandim:
-
-- `Products`: stok kodu, isim, fiyat ve mevcut stok bilgisini tutar.
-- `Orders`: musteri adi, olusturma tarihi ve toplam tutari tutar.
-- `OrderItems`: siparisteki urunleri, miktari, siparis anindaki birim fiyati, urun adini ve stok kodunu tutar.
-
-Siparis kaleminde `UnitPrice`, `ProductName` ve `ProductStockCode` snapshot olarak saklanir. Boylece urun fiyati veya adi daha sonra degisse bile gecmis siparisin tutari ve detayi degismez.
-
-## 4. Kod organizasyonunu neden bu sekilde tercih ettiniz?
-
-Case kapsaminda ileri seviye mimari gerekmedigi icin basit katmanli bir yapi tercih ettim. Controller'lar ince tutuldu, siparis kurallari `OrderService` icinde toplandi. Gereksiz abstraction eklemeden okunabilir ve test edilebilir bir yapi hedeflendi.
-
-## 5. Siparis ve stok islemlerinde veri butunlugunu nasil sagladiniz?
-
-Siparis olusturma sirasinda once urunlerin varligi ve stok yeterliligi kontrol edilir. Daha sonra siparis kaydi ve stok dususleri ayni EF Core transaction'i icinde kaydedilir. Herhangi bir urunde stok yetersizse siparis olusturulmaz ve hicbir stok azaltilmaz.
-
-## 6. Cache'i nerede ve neden kullandiniz?
-
-`ProductService` icinde urun listesi, arama sonuclari ve urun detayi `IMemoryCache` ile cache'lenir. Urun verileri siparis ekranlarinda sik okundugu icin kisa sureli cache API yanitlarini hizlandirir.
-
-## 7. Stok degistiginde cache'i nasil yonettiniz?
-
-Siparis basariyla olusturulduktan sonra urun stoklari degistigi icin urun cache key'leri temizlenir. Boylece sonraki urun listesi veya urun detayi istegi guncel stok bilgisini database'den okur.
-
-## 8. Sure nedeniyle tamamlamadiginiz veya sadelestirdiginiz noktalar nelerdir?
-
-Docker, authentication, urun yonetimi ve gelismis UI tasarimi eklenmedi; task kapsaminda zorunlu olmadiklari icin sade tutuldu. Stok eszamanlilik senaryolari icin daha ileri optimistic concurrency kontrolu eklenebilir.
-
-## 9. Hangi AI araclarini kullandiniz?
-
-Kod olusturma, task maddelerini parcalara ayirma ve kontrol listesi icin ChatGPT/Codex kullanildi.
-
-## 10. AI tarafindan uretilen kodlari nasil kontrol ettiniz?
-
-Kodlar requirement maddelerine gore gozden gecirildi. Ozellikle siparis olusturma, stok dusme, fiyat snapshot'i, transaction kullanimi, hata cevaplari, cache temizligi ve test senaryolari kontrol edildi.
-
-## 11. Calismaya yaklasik ne kadar zaman ayirdiniz?
-
-Yaklasik 4-6 saatlik odakli bir calisma olarak planlandi.
-
-## Test edilen business senaryolari
-
-- Yetersiz stok durumunda siparis olusturulmaz ve stok azalmaz.
-- Yeterli stok oldugunda siparis olusturulur, toplam tutar hesaplanir ve stoklar dogru azalir.
+Silme işlemleri bilinçli şekilde sınırlandırılmıştır: geçmiş siparişi olan ürün veya müşteri silinmez, sipariş silme ise admin rolüne ayrılmıştır. Yönetim işlemleri audit log'a yazılır.

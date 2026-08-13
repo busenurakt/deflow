@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MiniOrderApp.Api.Models;
+using MiniOrderApp.Api.Services;
 
 namespace MiniOrderApp.Api.Data;
 
@@ -7,8 +8,30 @@ public static class DatabaseSeeder
 {
     public static async Task SeedProductsAsync(AppDbContext dbContext, CancellationToken cancellationToken = default)
     {
+        if (!await dbContext.AppSettings.AnyAsync(cancellationToken))
+        {
+            dbContext.AppSettings.Add(new AppSettings());
+        }
+
+        if (!await dbContext.AppUsers.AnyAsync(cancellationToken))
+        {
+            dbContext.AppUsers.AddRange(
+                new AppUser { Username = "admin", DisplayName = "Admin Kullanıcı", Role = UserRoles.Admin, PasswordHash = AuthService.HashPassword("Admin123!") },
+                new AppUser { Username = "satis", DisplayName = "Satış Kullanıcısı", Role = UserRoles.Sales, PasswordHash = AuthService.HashPassword("Satis123!") },
+                new AppUser { Username = "depo", DisplayName = "Depo Kullanıcısı", Role = UserRoles.Warehouse, PasswordHash = AuthService.HashPassword("Depo123!") });
+        }
+
+        if (!await dbContext.Customers.AnyAsync(cancellationToken))
+        {
+            dbContext.Customers.AddRange(
+                new Customer { Name = "Example Customer", Phone = "+90 555 010 1010", Email = "example@customer.com", Address = "İstanbul", TaxNumber = "1111111111" },
+                new Customer { Name = "Kurumsal Müşteri", Phone = "+90 212 000 0000", Email = "kurumsal@example.com", Address = "Ankara", TaxNumber = "2222222222" },
+                new Customer { Name = "Perakende Müşteri", Phone = "+90 555 020 2020", Email = "perakende@example.com", Address = "İzmir", TaxNumber = "3333333333" });
+        }
+
         if (await dbContext.Products.AnyAsync(cancellationToken))
         {
+            await dbContext.SaveChangesAsync(cancellationToken);
             return;
         }
 

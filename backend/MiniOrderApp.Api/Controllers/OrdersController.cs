@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Mvc;
 using MiniOrderApp.Api.Dtos;
+using MiniOrderApp.Api.Models;
 using MiniOrderApp.Api.Services;
+using System.Text;
 
 namespace MiniOrderApp.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class OrdersController(IOrderService orderService) : ControllerBase
+public class OrdersController(IOrderService orderService, IAuthService authService) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status201Created)]
@@ -17,7 +19,10 @@ public class OrdersController(IOrderService orderService) : ControllerBase
         CreateOrderRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await orderService.CreateOrderAsync(request, cancellationToken);
+        var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Sales], cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+
+        var result = await orderService.CreateOrderAsync(request, auth.Value!.DisplayName, cancellationToken);
         if (!result.Succeeded)
         {
             var status = result.ErrorType switch
@@ -85,7 +90,10 @@ public class OrdersController(IOrderService orderService) : ControllerBase
         UpdateOrderStatusRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await orderService.UpdateOrderStatusAsync(id, request, cancellationToken);
+        var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Warehouse], cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+
+        var result = await orderService.UpdateOrderStatusAsync(id, request, auth.Value!.DisplayName, cancellationToken);
         return ToOrderActionResult(result);
     }
 
@@ -94,7 +102,10 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderDetailDto>> CancelOrder(int id, CancellationToken cancellationToken)
     {
-        var result = await orderService.CancelOrderAsync(id, cancellationToken);
+        var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Sales], cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+
+        var result = await orderService.CancelOrderAsync(id, auth.Value!.DisplayName, cancellationToken);
         return ToOrderActionResult(result);
     }
 
@@ -103,7 +114,10 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteOrder(int id, CancellationToken cancellationToken)
     {
-        var result = await orderService.DeleteOrderAsync(id, cancellationToken);
+        var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+
+        var result = await orderService.DeleteOrderAsync(id, auth.Value!.DisplayName, cancellationToken);
         if (result.Succeeded)
         {
             return NoContent();
@@ -115,6 +129,33 @@ public class OrdersController(IOrderService orderService) : ControllerBase
             Detail = result.ErrorMessage,
             Status = StatusCodes.Status404NotFound
         });
+    }
+
+    [HttpGet("{id:int}/invoice")]
+    public async Task<IActionResult> DownloadInvoice(int id, CancellationToken cancellationToken)
+    {
+        var order = await orderService.GetOrderByIdAsync(id, cancellationToken);
+        if (order is null)
+        {
+            return NotFound();
+        }
+
+        var lines = new List<string>
+        {
+            "MINI ORDER APP FATURA",
+            $"Siparis No: {order.Id}",
+            $"Musteri: {order.CustomerName}",
+            $"Tarih: {order.CreatedAtUtc:yyyy-MM-dd HH:mm}",
+            $"Durum: {order.Status}",
+            "--------------------------------"
+        };
+
+        lines.AddRange(order.Items.Select(item => $"{item.ProductName} | {item.Quantity} x {item.UnitPrice:C} = {item.LineTotal:C}"));
+        lines.Add("--------------------------------");
+        lines.Add($"Toplam: {order.TotalAmount:C}");
+
+        var bytes = SimplePdf.Create(string.Join("\n", lines));
+        return File(bytes, "application/pdf", $"siparis-{order.Id}-fatura.pdf");
     }
 
     private ActionResult<OrderDetailDto> ToOrderActionResult(ServiceResult<OrderDetailDto> result)
@@ -137,5 +178,46 @@ public class OrdersController(IOrderService orderService) : ControllerBase
             Detail = result.ErrorMessage,
             Status = status
         });
+    }
+}
+
+internal static class SimplePdf
+{
+    public static byte[] Create(string text)
+    {
+        var safeText = text
+            .Replace("\\", "\\\\")
+            .Replace("(", "\\(")
+            .Replace(")", "\\)")
+            .Replace("\r", string.Empty)
+            .Replace("\n", ") Tj T* (");
+
+        var stream = $"BT /F1 12 Tf 48 780 Td ({safeText}) Tj ET";
+        var objects = new[]
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            $"<< /Length {Encoding.ASCII.GetByteCount(stream)} >>\nstream\n{stream}\nendstream"
+        };
+
+        var builder = new StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int> { 0 };
+        foreach (var item in objects.Select((value, index) => new { value, index }))
+        {
+            offsets.Add(Encoding.ASCII.GetByteCount(builder.ToString()));
+            builder.Append(item.index + 1).Append(" 0 obj\n").Append(item.value).Append("\nendobj\n");
+        }
+
+        var xrefOffset = Encoding.ASCII.GetByteCount(builder.ToString());
+        builder.Append("xref\n0 6\n0000000000 65535 f \n");
+        foreach (var offset in offsets.Skip(1))
+        {
+            builder.Append(offset.ToString("D10")).Append(" 00000 n \n");
+        }
+
+        builder.Append("trailer << /Size 6 /Root 1 0 R >>\nstartxref\n").Append(xrefOffset).Append("\n%%EOF");
+        return Encoding.ASCII.GetBytes(builder.ToString());
     }
 }

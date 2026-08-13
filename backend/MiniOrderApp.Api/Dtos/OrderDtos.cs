@@ -4,6 +4,8 @@ namespace MiniOrderApp.Api.Dtos;
 
 public class CreateOrderRequest
 {
+    public int? CustomerId { get; init; }
+
     [Required]
     [MinLength(2)]
     [MaxLength(160)]
@@ -32,6 +34,7 @@ public class UpdateOrderStatusRequest
 
 public record OrderSummaryDto(
     int Id,
+    int? CustomerId,
     string CustomerName,
     DateTime CreatedAtUtc,
     string Status,
@@ -40,6 +43,7 @@ public record OrderSummaryDto(
 
 public record OrderDetailDto(
     int Id,
+    int? CustomerId,
     string CustomerName,
     DateTime CreatedAtUtc,
     string Status,

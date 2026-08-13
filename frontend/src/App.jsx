@@ -5,26 +5,34 @@ import {
   BarChart3,
   Boxes,
   CheckCircle2,
-  CheckSquare,
+  Download,
+  FileText,
+  LogOut,
   Minus,
   Package,
+  PackagePlus,
   PackageSearch,
   Plus,
   ReceiptText,
   RefreshCw,
+  Save,
   Search,
+  Settings,
+  ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
   Sparkles,
   Tags,
-  TrendingUp,
   Trash2,
+  UserPlus,
   UserRound,
+  Users,
   WalletCards,
   X
 } from "lucide-react";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api";
+const SESSION_KEY = "mini-order-session";
 
 const currencyFormatter = new Intl.NumberFormat("tr-TR", {
   style: "currency",
@@ -39,25 +47,52 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
 const tabs = [
   { key: "products", label: "Ürünler", Icon: PackageSearch },
   { key: "create", label: "Sipariş", Icon: ShoppingCart },
-  { key: "orders", label: "Kayıtlar", Icon: ReceiptText }
+  { key: "orders", label: "Kayıtlar", Icon: ReceiptText },
+  { key: "admin", label: "Yönetim", Icon: ShieldCheck }
 ];
 
 const tabKeys = new Set(tabs.map((tab) => tab.key));
-
 const stockFilters = [
   { key: "all", label: "Tümü" },
   { key: "critical", label: "Kritik" },
   { key: "healthy", label: "Rahat" }
 ];
-
 const orderStatuses = ["Hazırlanıyor", "Tamamlandı", "İptal edildi"];
+const stockReasons = ["Sayım düzeltmesi", "Tedarik girişi", "Hasarlı ürün", "İade işlemi"];
 
-const customerSuggestions = ["Example Customer", "Kurumsal Müşteri", "Perakende Müşteri"];
+const emptyProductForm = {
+  stockCode: "",
+  name: "",
+  category: "",
+  price: 0,
+  stockQuantity: 0
+};
 
-async function fetchJson(path, options) {
+const emptyCustomerForm = {
+  name: "",
+  phone: "",
+  email: "",
+  address: "",
+  taxNumber: ""
+};
+
+function readSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+async function fetchJson(path, options = {}) {
+  const session = readSession();
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      ...(options.headers ?? {})
+    }
   });
 
   if (!response.ok) {
@@ -66,6 +101,10 @@ async function fetchJson(path, options) {
   }
 
   return response.status === 204 ? null : response.json();
+}
+
+function can(user, roles) {
+  return Boolean(user && roles.includes(user.role));
 }
 
 function stockTone(stockQuantity) {
@@ -78,6 +117,12 @@ function stockLabel(stockQuantity) {
   if (stockQuantity <= 10) return "Kritik stok";
   if (stockQuantity <= 20) return "Takipte";
   return "Rahat stok";
+}
+
+function statusClass(status) {
+  if (status === "Tamamlandı") return "success";
+  if (status === "İptal edildi") return "danger";
+  return "warning";
 }
 
 function calculateProductStats(products) {
@@ -96,6 +141,7 @@ function getActiveTabFromHash() {
 }
 
 export default function App() {
+  const [session, setSession] = useState(readSession);
   const [activeTab, setActiveTab] = useState(getActiveTabFromHash);
   const [productsVersion, setProductsVersion] = useState(0);
   const [ordersVersion, setOrdersVersion] = useState(0);
@@ -127,9 +173,30 @@ export default function App() {
     }
   }
 
+  function handleLogin(loginSession) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(loginSession));
+    setSession(loginSession);
+    showToast("success", "Giriş başarılı.");
+  }
+
+  function handleLogout() {
+    localStorage.removeItem(SESSION_KEY);
+    setSession(null);
+    navigateToTab("products");
+  }
+
   function handleOrderCreated() {
     refreshData();
     navigateToTab("orders");
+  }
+
+  if (!session) {
+    return (
+      <main className="login-shell">
+        <LoginScreen onLogin={handleLogin} />
+        <Toast toast={toast} onClose={() => setToast(null)} />
+      </main>
+    );
   }
 
   return (
@@ -143,17 +210,33 @@ export default function App() {
             <span>Mini Order App</span>
           </div>
           <h1>Satış operasyon paneli</h1>
-          <p className="subtitle">Stok görünürlüğü, sipariş oluşturma ve geçmiş kayıtlar için uçtan uca mini yönetim ekranı.</p>
+          <p className="subtitle">
+            Ürün, stok, müşteri, sipariş, fatura ve yönetim akışlarını tek ekranda toparlayan mini ticari yönetim paneli.
+          </p>
         </div>
 
         <div className="top-actions">
+          <div className="session-pill">
+            <UserRound size={16} />
+            <span>{session.user.displayName}</span>
+            <strong>{session.user.role}</strong>
+            <button type="button" onClick={handleLogout} aria-label="Çıkış yap">
+              <LogOut size={15} />
+            </button>
+          </div>
           <button className="ghost-action" type="button" onClick={refreshData}>
             <RefreshCw size={16} />
             <span>Yenile</span>
           </button>
           <nav className="tabs" aria-label="Uygulama sayfaları">
             {tabs.map(({ key, label, Icon }) => (
-              <button aria-current={activeTab === key ? "page" : undefined} className={activeTab === key ? "active" : ""} key={key} onClick={() => navigateToTab(key)} type="button">
+              <button
+                aria-current={activeTab === key ? "page" : undefined}
+                className={activeTab === key ? "active" : ""}
+                key={key}
+                onClick={() => navigateToTab(key)}
+                type="button"
+              >
                 <Icon size={17} />
                 <span>{label}</span>
               </button>
@@ -165,9 +248,10 @@ export default function App() {
       <OverviewStrip productsVersion={productsVersion} ordersVersion={ordersVersion} />
 
       <div className="page-frame" key={activeTab}>
-        {activeTab === "products" && <ProductList notify={showToast} onDataChanged={refreshData} version={productsVersion} />}
+        {activeTab === "products" && <ProductList notify={showToast} onDataChanged={refreshData} session={session} version={productsVersion} />}
         {activeTab === "create" && <CreateOrder notify={showToast} onOrderCreated={handleOrderCreated} productsVersion={productsVersion} />}
-        {activeTab === "orders" && <OrderList notify={showToast} onDataChanged={refreshData} version={ordersVersion} />}
+        {activeTab === "orders" && <OrderList notify={showToast} onDataChanged={refreshData} session={session} version={ordersVersion} />}
+        {activeTab === "admin" && <AdminPage notify={showToast} onDataChanged={refreshData} session={session} />}
       </div>
 
       <Toast toast={toast} onClose={() => setToast(null)} />
@@ -175,8 +259,77 @@ export default function App() {
   );
 }
 
+function LoginScreen({ onLogin }) {
+  const [username, setUsername] = useState("admin");
+  const [password, setPassword] = useState("Admin123!");
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    setStatus("loading");
+    setError("");
+
+    try {
+      const data = await fetchJson("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password })
+      });
+      onLogin(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setStatus("idle");
+    }
+  }
+
+  return (
+    <section className="login-panel">
+      <div className="brand-mark">
+        <span className="brand-icon">
+          <ShieldCheck size={18} />
+        </span>
+        <span>Mini Order App</span>
+      </div>
+      <h1>Operasyon paneline giriş</h1>
+      <p className="subtitle">Rol bazlı yetki, audit log ve yönetim ekranları aktif.</p>
+      <form className="login-form" onSubmit={submit}>
+        <label className="field">
+          <span>Kullanıcı adı</span>
+          <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+        </label>
+        <label className="field">
+          <span>Şifre</span>
+          <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" />
+        </label>
+        {error && (
+          <p className="message error">
+            <AlertTriangle size={17} />
+            <span>{error}</span>
+          </p>
+        )}
+        <button className="primary-action wide" type="submit" disabled={status === "loading"}>
+          <ShieldCheck size={17} />
+          <span>{status === "loading" ? "Giriş yapılıyor..." : "Giriş yap"}</span>
+        </button>
+      </form>
+      <div className="credential-strip">
+        <span>admin / Admin123!</span>
+        <span>satis / Satis123!</span>
+        <span>depo / Depo123!</span>
+      </div>
+    </section>
+  );
+}
+
 function OverviewStrip({ productsVersion, ordersVersion }) {
-  const [snapshot, setSnapshot] = useState({ products: [], orders: [], analytics: { dailySales: [], topProducts: [] }, status: "loading", error: "" });
+  const [snapshot, setSnapshot] = useState({
+    products: [],
+    orders: [],
+    analytics: { dailySales: [], topProducts: [] },
+    status: "loading",
+    error: ""
+  });
 
   useEffect(() => {
     let ignore = false;
@@ -216,7 +369,7 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
         <MiniMetric Icon={Package} label="Ürün" value={productStats.productCount} />
         <MiniMetric Icon={Boxes} label="Stok" value={productStats.totalStock} />
         <MiniMetric Icon={ReceiptText} label="Sipariş" value={snapshot.orders.length} />
-        <MiniMetric Icon={TrendingUp} label="Satılan adet" value={unitsSold} />
+        <MiniMetric Icon={BarChart3} label="Satılan adet" value={unitsSold} />
         <MiniMetric Icon={WalletCards} label="Ciro" value={currencyFormatter.format(revenue)} />
         <div className={`api-state ${snapshot.status}`}>
           {snapshot.status === "error" ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
@@ -239,10 +392,10 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
           detail={latestOrder ? dateFormatter.format(new Date(latestOrder.createdAtUtc)) : "İlk sipariş oluşturulduğunda burada görünür."}
         />
         <InsightCard
-          Icon={TrendingUp}
-          label="Sepet performansı"
-          value={snapshot.orders.length ? currencyFormatter.format(revenue / snapshot.orders.length) : currencyFormatter.format(0)}
-          detail="Ortalama sipariş tutarı"
+          Icon={BarChart3}
+          label="Ortalama sepet"
+          value={activeOrders.length ? currencyFormatter.format(revenue / activeOrders.length) : currencyFormatter.format(0)}
+          detail="İptal edilmeyen siparişlere göre hesaplanır."
         />
       </section>
 
@@ -264,7 +417,7 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
         </div>
         <div className="analytics-card">
           <div className="analytics-title">
-            <CheckSquare size={18} />
+            <Package size={18} />
             <span>Çok satanlar</span>
           </div>
           <div className="top-products">
@@ -282,7 +435,7 @@ function OverviewStrip({ productsVersion, ordersVersion }) {
   );
 }
 
-function ProductList({ notify, onDataChanged, version }) {
+function ProductList({ notify, onDataChanged, session, version }) {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("name");
   const [stockFilter, setStockFilter] = useState("all");
@@ -291,20 +444,16 @@ function ProductList({ notify, onDataChanged, version }) {
   const [products, setProducts] = useState([]);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
+  const canManageStock = can(session.user, ["Admin", "Warehouse"]);
 
   useEffect(() => {
     let ignore = false;
-
     async function loadCategories() {
       try {
         const data = await fetchJson("/products/categories");
-        if (!ignore) {
-          setCategories(data);
-        }
+        if (!ignore) setCategories(data);
       } catch {
-        if (!ignore) {
-          setCategories([]);
-        }
+        if (!ignore) setCategories([]);
       }
     }
 
@@ -319,7 +468,6 @@ function ProductList({ notify, onDataChanged, version }) {
     const timeoutId = setTimeout(async () => {
       setStatus("loading");
       setError("");
-
       try {
         const params = new URLSearchParams();
         if (search.trim()) params.set("search", search.trim());
@@ -352,7 +500,7 @@ function ProductList({ notify, onDataChanged, version }) {
       .sort((first, second) => {
         if (sortBy === "price-desc") return second.price - first.price;
         if (sortBy === "stock-asc") return first.stockQuantity - second.stockQuantity;
-        return first.name.localeCompare(second.name);
+        return first.name.localeCompare(second.name, "tr");
       });
   }, [products, sortBy, stockFilter]);
 
@@ -366,11 +514,11 @@ function ProductList({ notify, onDataChanged, version }) {
     setCategoryFilter("all");
   }
 
-  async function updateStock(productId, stockQuantity) {
+  async function updateStock(productId, stockQuantity, reason) {
     try {
       await fetchJson(`/products/${productId}/stock`, {
         method: "PATCH",
-        body: JSON.stringify({ stockQuantity })
+        body: JSON.stringify({ stockQuantity, reason })
       });
       notify("success", "Stok güncellendi.");
       onDataChanged();
@@ -389,56 +537,49 @@ function ProductList({ notify, onDataChanged, version }) {
       </div>
 
       <div className="catalog-controls">
-        <div className="control-copy">
-          <span>Listeyi daralt</span>
-          <strong>Arama ve filtreleme</strong>
-          <p>{status === "loading" ? "Ürünler güncelleniyor." : `${displayedProducts.length} ürün gösteriliyor.`}</p>
-          {hasActiveFilters && (
-            <button className="clear-filter" type="button" onClick={clearCatalogFilters}>
-              <X size={15} />
-              <span>Filtreleri temizle</span>
-            </button>
-          )}
-        </div>
+        <label className="search-field wide">
+          <Search size={17} />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ürün adı, kategori veya stok kodu ara" />
+        </label>
 
-        <div className="control-grid">
-          <label className="search-field wide">
-            <Search size={17} />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ürün adı veya stok kodu ara" />
-          </label>
+        <label className="select-field">
+          <ArrowDownUp size={16} />
+          <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+            <option value="name">Sıralama: ada göre</option>
+            <option value="stock-asc">Sıralama: stok azdan çoğa</option>
+            <option value="price-desc">Sıralama: fiyat yüksekten düşüğe</option>
+          </select>
+        </label>
 
-          <label className="select-field">
-            <ArrowDownUp size={16} />
-            <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-              <option value="name">Sıralama: ada göre</option>
-              <option value="stock-asc">Sıralama: stok azdan çoğa</option>
-              <option value="price-desc">Sıralama: fiyat yüksekten düşüğe</option>
-            </select>
-          </label>
+        <label className="select-field">
+          <SlidersHorizontal size={16} />
+          <select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)} aria-label="Stok filtresi">
+            {stockFilters.map((filter) => (
+              <option key={filter.key} value={filter.key}>
+                Stok: {filter.label}
+              </option>
+            ))}
+          </select>
+        </label>
 
-          <label className="select-field">
-            <SlidersHorizontal size={16} />
-            <select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)} aria-label="Stok filtresi">
-              {stockFilters.map((filter) => (
-                <option key={filter.key} value={filter.key}>
-                  Stok: {filter.label}
-                </option>
-              ))}
-            </select>
-          </label>
+        <label className="select-field">
+          <Tags size={16} />
+          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="Kategori filtresi">
+            <option value="all">Kategori: Tümü</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                Kategori: {category}
+              </option>
+            ))}
+          </select>
+        </label>
 
-          <label className="select-field">
-            <Tags size={16} />
-            <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="Kategori filtresi">
-              <option value="all">Kategori: Tümü</option>
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  Kategori: {category}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        {hasActiveFilters && (
+          <button className="clear-filter" type="button" onClick={clearCatalogFilters}>
+            <X size={15} />
+            <span>Temizle</span>
+          </button>
+        )}
       </div>
 
       {status === "ready" && (
@@ -454,15 +595,22 @@ function ProductList({ notify, onDataChanged, version }) {
 
       <div className="product-grid">
         {displayedProducts.map((product, index) => (
-          <ProductCard index={index} key={product.id} onStockUpdate={updateStock} product={product} />
+          <ProductCard
+            canManageStock={canManageStock}
+            index={index}
+            key={product.id}
+            onStockUpdate={updateStock}
+            product={product}
+          />
         ))}
       </div>
     </section>
   );
 }
 
-function ProductCard({ product, index, onStockUpdate }) {
+function ProductCard({ product, index, onStockUpdate, canManageStock }) {
   const [stockDraft, setStockDraft] = useState(product.stockQuantity);
+  const [reason, setReason] = useState(stockReasons[0]);
   const [isSaving, setIsSaving] = useState(false);
   const tone = stockTone(product.stockQuantity);
   const stockPercentage = (Math.min(product.stockQuantity, 30) / 30) * 100;
@@ -475,12 +623,12 @@ function ProductCard({ product, index, onStockUpdate }) {
   async function saveStock() {
     const nextStock = Math.max(0, Number(stockDraft || 0));
     setIsSaving(true);
-    await onStockUpdate(product.id, nextStock);
+    await onStockUpdate(product.id, nextStock, reason);
     setIsSaving(false);
   }
 
   return (
-    <article className={`product-card ${tone}`} style={{ "--stock-level": `${stockPercentage}%`, "--delay": `${index * 60}ms` }}>
+    <article className={`product-card ${tone}`} style={{ "--stock-level": `${stockPercentage}%`, "--delay": `${index * 45}ms` }}>
       <div className="product-card-top">
         <span className="stock-code">{product.stockCode}</span>
         <span className={`stock-badge ${tone}`}>{stockLabel(product.stockQuantity)}</span>
@@ -504,12 +652,21 @@ function ProductCard({ product, index, onStockUpdate }) {
           <span>Durum</span>
           <span>{product.stockQuantity > 0 ? "Satışa açık" : "Satış kapalı"}</span>
         </div>
-        <div className="stock-edit">
-          <input aria-label={`${product.name} stok miktarı`} min="0" type="number" value={stockDraft} onChange={(event) => setStockDraft(event.target.value)} />
-          <button disabled={!hasStockChange || isSaving} onClick={saveStock} type="button">
-            {isSaving ? "..." : "Güncelle"}
-          </button>
-        </div>
+        {canManageStock && (
+          <div className="stock-edit">
+            <input aria-label={`${product.name} stok miktarı`} min="0" type="number" value={stockDraft} onChange={(event) => setStockDraft(event.target.value)} />
+            <select value={reason} onChange={(event) => setReason(event.target.value)} aria-label="Stok güncelleme sebebi">
+              {stockReasons.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+            <button disabled={!hasStockChange || isSaving} onClick={saveStock} type="button">
+              {isSaving ? "..." : "Kaydet"}
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -517,6 +674,8 @@ function ProductCard({ product, index, onStockUpdate }) {
 
 function CreateOrder({ notify, onOrderCreated, productsVersion }) {
   const [products, setProducts] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [quantities, setQuantities] = useState({});
   const [status, setStatus] = useState("loading");
@@ -525,14 +684,14 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
   useEffect(() => {
     let ignore = false;
 
-    async function loadProducts() {
+    async function loadData() {
       setStatus("loading");
       setMessage({ type: "", text: "" });
-
       try {
-        const data = await fetchJson("/products");
+        const [productData, customerData] = await Promise.all([fetchJson("/products"), fetchJson("/customers")]);
         if (!ignore) {
-          setProducts(data);
+          setProducts(productData);
+          setCustomers(customerData);
           setStatus("ready");
         }
       } catch (err) {
@@ -543,7 +702,7 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
       }
     }
 
-    loadProducts();
+    loadData();
     return () => {
       ignore = true;
     };
@@ -564,15 +723,12 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
   const selectedQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
   const canSubmit = customerName.trim().length >= 2 && selectedItems.length > 0 && status !== "submitting";
   const hasCriticalSelection = selectedLines.some((line) => line.product && line.product.stockQuantity <= 10);
-  const customerError = customerName.length > 0 && customerName.trim().length < 2 ? "En az 2 karakter gir." : "";
-  const cartError = customerName.trim().length >= 2 && selectedItems.length === 0 ? "Sepete en az bir ürün ekle." : "";
-  const submitLabel = status === "submitting"
-    ? "Kaydediliyor..."
-    : customerName.trim().length < 2
-      ? "Müşteri adı gerekli"
-      : selectedItems.length === 0
-        ? "Ürün seçmelisin"
-        : "Siparişi Kaydet";
+
+  function selectCustomer(value) {
+    setSelectedCustomerId(value);
+    const customer = customers.find((entry) => String(entry.id) === value);
+    setCustomerName(customer?.name ?? "");
+  }
 
   function updateQuantity(product, value) {
     const numericValue = Number(value);
@@ -590,26 +746,24 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
 
   async function submitOrder(event) {
     event.preventDefault();
-
-    if (customerName.trim().length < 2) {
-      setMessage({ type: "error", text: "Müşteri adı en az 2 karakter olmalı." });
-      return;
-    }
-
-    if (selectedItems.length === 0) {
-      setMessage({ type: "error", text: "En az bir ürün seçmelisiniz." });
+    if (!canSubmit) {
+      setMessage({ type: "error", text: "Müşteri ve en az bir ürün seçmelisiniz." });
       return;
     }
 
     setStatus("submitting");
     setMessage({ type: "", text: "" });
-
     try {
       await fetchJson("/orders", {
         method: "POST",
-        body: JSON.stringify({ customerName, items: selectedItems })
+        body: JSON.stringify({
+          customerId: selectedCustomerId ? Number(selectedCustomerId) : null,
+          customerName,
+          items: selectedItems
+        })
       });
 
+      setSelectedCustomerId("");
       setCustomerName("");
       setQuantities({});
       setStatus("ready");
@@ -642,32 +796,39 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
 
       <form className="order-layout" onSubmit={submitOrder}>
         <div className="order-workspace">
-          <section className="field customer-field">
-            <label className="field-title" htmlFor="customer-name">
+          <section className="customer-field">
+            <label className="field-title" htmlFor="customer-select">
               <UserRound size={16} />
-              Müşteri adı
+              Müşteri
             </label>
-            <input id="customer-name" value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Örn. Example Customer" />
-            {customerError && <span className="field-error">{customerError}</span>}
-            <div className="suggestion-row">
-              {customerSuggestions.map((customer) => (
-                <button className={customerName === customer ? "active" : ""} key={customer} type="button" onClick={() => setCustomerName(customer)}>
-                  {customer}
-                </button>
+            <select id="customer-select" value={selectedCustomerId} onChange={(event) => selectCustomer(event.target.value)}>
+              <option value="">Müşteri seç</option>
+              {customers.map((customer) => (
+                <option key={customer.id} value={customer.id}>
+                  {customer.name}
+                </option>
               ))}
-            </div>
+            </select>
+            <input
+              value={customerName}
+              onChange={(event) => {
+                setCustomerName(event.target.value);
+                setSelectedCustomerId("");
+              }}
+              placeholder="Manuel müşteri adı"
+            />
           </section>
 
           <div className="line-items">
             {products.map((product, index) => {
               const quantity = quantities[product.id] ?? 0;
               const numericQuantity = Number(quantity || 0);
-              const remainingStock = product.stockQuantity - Number(quantity || 0);
+              const remainingStock = product.stockQuantity - numericQuantity;
               const tone = stockTone(product.stockQuantity);
               const lineTotal = product.price * numericQuantity;
 
               return (
-                <div className={`line-item ${numericQuantity > 0 ? "selected" : ""}`} key={product.id} style={{ "--delay": `${index * 45}ms` }}>
+                <div className={`line-item ${numericQuantity > 0 ? "selected" : ""}`} key={product.id} style={{ "--delay": `${index * 35}ms` }}>
                   <div className="line-item-main">
                     <span className={`line-dot ${tone}`} />
                     <div>
@@ -678,11 +839,11 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
                   <div className="line-actions">
                     {numericQuantity > 0 && <span className="line-total">{currencyFormatter.format(lineTotal)}</span>}
                     <div className="quantity-control">
-                      <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) - 1)} aria-label={`${product.name} azalt`} disabled={numericQuantity === 0}>
+                      <button type="button" onClick={() => updateQuantity(product, numericQuantity - 1)} aria-label={`${product.name} azalt`} disabled={numericQuantity === 0}>
                         <Minus size={15} />
                       </button>
                       <input type="number" min="0" max={product.stockQuantity} value={quantity} onChange={(event) => updateQuantity(product, event.target.value)} />
-                      <button type="button" onClick={() => updateQuantity(product, Number(quantity || 0) + 1)} aria-label={`${product.name} artır`} disabled={numericQuantity >= product.stockQuantity}>
+                      <button type="button" onClick={() => updateQuantity(product, numericQuantity + 1)} aria-label={`${product.name} artır`} disabled={numericQuantity >= product.stockQuantity}>
                         <Plus size={15} />
                       </button>
                     </div>
@@ -713,7 +874,6 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
               </div>
             ))}
           </div>
-          {cartError && <span className="field-error">{cartError}</span>}
           {selectedItems.length > 0 && (
             <button className="clear-cart" type="button" onClick={clearCart}>
               <Trash2 size={16} />
@@ -722,7 +882,7 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
           )}
           <button className="primary-action wide" type="submit" disabled={!canSubmit}>
             <ShoppingCart size={17} />
-            <span>{submitLabel}</span>
+            <span>{status === "submitting" ? "Kaydediliyor..." : "Siparişi kaydet"}</span>
           </button>
         </aside>
       </form>
@@ -730,24 +890,28 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
   );
 }
 
-function OrderList({ notify, onDataChanged, version }) {
+function OrderList({ notify, onDataChanged, session, version }) {
   const [orders, setOrders] = useState([]);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [status, setStatus] = useState("loading");
   const [detailStatus, setDetailStatus] = useState("idle");
   const [error, setError] = useState("");
+  const canManageStatus = can(session.user, ["Admin", "Warehouse"]);
+  const canCancel = can(session.user, ["Admin", "Sales"]);
+  const canDelete = can(session.user, ["Admin"]);
 
   useEffect(() => {
     let ignore = false;
-
     async function loadOrders() {
       setStatus("loading");
       setError("");
-
       try {
-        const query = statusFilter === "all" ? "" : `?status=${encodeURIComponent(statusFilter)}`;
-        const data = await fetchJson(`/orders${query}`);
+        const queryText = statusFilter === "all" ? "" : `?status=${encodeURIComponent(statusFilter)}`;
+        const data = await fetchJson(`/orders${queryText}`);
         if (!ignore) {
           setOrders(data);
           setStatus("ready");
@@ -766,10 +930,20 @@ function OrderList({ notify, onDataChanged, version }) {
     };
   }, [statusFilter, version]);
 
+  const filteredOrders = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return orders.filter((order) => {
+      const created = new Date(order.createdAtUtc);
+      const afterFrom = dateFrom ? created >= new Date(`${dateFrom}T00:00:00`) : true;
+      const beforeTo = dateTo ? created <= new Date(`${dateTo}T23:59:59`) : true;
+      const matchesTerm = !term || order.customerName.toLowerCase().includes(term) || String(order.id).includes(term);
+      return afterFrom && beforeTo && matchesTerm;
+    });
+  }, [dateFrom, dateTo, orders, query]);
+
   async function openOrder(orderId) {
     setDetailStatus("loading");
     setSelectedOrder(null);
-
     try {
       const data = await fetchJson(`/orders/${orderId}`);
       setSelectedOrder(data);
@@ -782,7 +956,6 @@ function OrderList({ notify, onDataChanged, version }) {
 
   async function updateSelectedStatus(nextStatus) {
     if (!selectedOrder) return;
-
     try {
       const updatedOrder = await fetchJson(`/orders/${selectedOrder.id}/status`, {
         method: "PATCH",
@@ -798,7 +971,6 @@ function OrderList({ notify, onDataChanged, version }) {
 
   async function cancelSelectedOrder() {
     if (!selectedOrder) return;
-
     try {
       const updatedOrder = await fetchJson(`/orders/${selectedOrder.id}/cancel`, { method: "POST" });
       setSelectedOrder(updatedOrder);
@@ -811,7 +983,6 @@ function OrderList({ notify, onDataChanged, version }) {
 
   async function deleteSelectedOrder() {
     if (!selectedOrder) return;
-
     try {
       await fetchJson(`/orders/${selectedOrder.id}`, { method: "DELETE" });
       setSelectedOrder(null);
@@ -823,7 +994,18 @@ function OrderList({ notify, onDataChanged, version }) {
     }
   }
 
-  const orderTotal = orders.reduce((sum, order) => sum + order.totalAmount, 0);
+  async function downloadInvoice(orderId) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/orders/${orderId}/invoice`);
+      if (!response.ok) throw new Error("Fatura indirilemedi.");
+      const blob = await response.blob();
+      downloadBlob(blob, `siparis-${orderId}-fatura.pdf`);
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  const orderTotal = filteredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
 
   return (
     <section className="page-section">
@@ -833,27 +1015,34 @@ function OrderList({ notify, onDataChanged, version }) {
             <p className="eyebrow">Kayıtlar</p>
             <h2>Sipariş geçmişi</h2>
           </div>
-          <div className="orders-actions">
-            <label className="select-field compact">
-              <SlidersHorizontal size={16} />
-              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Sipariş durumu filtresi">
-                <option value="all">Durum: Tümü</option>
-                {orderStatuses.map((orderStatus) => (
-                  <option key={orderStatus} value={orderStatus}>
-                    Durum: {orderStatus}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="total-chip">{currencyFormatter.format(orderTotal)}</div>
-          </div>
+          <div className="total-chip">{currencyFormatter.format(orderTotal)}</div>
         </div>
 
-        <StatusBlock status={status} error={error} empty={!orders.length} emptyText="Henüz sipariş yok." />
+        <div className="catalog-controls compact-controls">
+          <label className="search-field wide">
+            <Search size={17} />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Sipariş no veya müşteri ara" />
+          </label>
+          <label className="select-field">
+            <SlidersHorizontal size={16} />
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Sipariş durumu filtresi">
+              <option value="all">Durum: Tümü</option>
+              {orderStatuses.map((orderStatus) => (
+                <option key={orderStatus} value={orderStatus}>
+                  Durum: {orderStatus}
+                </option>
+              ))}
+            </select>
+          </label>
+          <input className="date-input" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} aria-label="Başlangıç tarihi" />
+          <input className="date-input" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} aria-label="Bitiş tarihi" />
+        </div>
+
+        <StatusBlock status={status} error={error} empty={!filteredOrders.length} emptyText="Bu filtreyle eşleşen sipariş yok." />
 
         <div className="order-list">
-          {orders.map((order, index) => (
-            <button className="order-row" key={order.id} onClick={() => openOrder(order.id)} style={{ "--delay": `${index * 55}ms` }}>
+          {filteredOrders.map((order, index) => (
+            <button className="order-row" key={order.id} onClick={() => openOrder(order.id)} style={{ "--delay": `${index * 45}ms` }}>
               <span className="order-row-title">
                 <ReceiptText size={18} />
                 <span>
@@ -872,10 +1061,14 @@ function OrderList({ notify, onDataChanged, version }) {
       </div>
 
       <OrderDetailModal
+        canCancel={canCancel}
+        canDelete={canDelete}
+        canManageStatus={canManageStatus}
         detailStatus={detailStatus}
         onCancel={cancelSelectedOrder}
         onClose={() => setSelectedOrder(null)}
         onDelete={deleteSelectedOrder}
+        onInvoice={downloadInvoice}
         onStatusChange={updateSelectedStatus}
         order={selectedOrder}
       />
@@ -883,16 +1076,303 @@ function OrderList({ notify, onDataChanged, version }) {
   );
 }
 
-function statusClass(status) {
-  if (status === "Tamamlandı") return "success";
-  if (status === "İptal edildi") return "danger";
-  return "warning";
+function AdminPage({ notify, onDataChanged, session }) {
+  const [products, setProducts] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [settings, setSettings] = useState({ companyName: "", currencyCode: "TRY", taxRate: 20, lowStockThreshold: 10 });
+  const [productForm, setProductForm] = useState(emptyProductForm);
+  const [customerForm, setCustomerForm] = useState(emptyCustomerForm);
+  const [editingProductId, setEditingProductId] = useState(null);
+  const [editingCustomerId, setEditingCustomerId] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const isAdmin = can(session.user, ["Admin"]);
+
+  useEffect(() => {
+    let ignore = false;
+    async function loadAdminData() {
+      setStatus("loading");
+      try {
+        const baseRequests = [fetchJson("/products"), fetchJson("/customers"), fetchJson("/admin/settings")];
+        const adminRequests = isAdmin ? [fetchJson("/admin/audit")] : [Promise.resolve([])];
+        const [productData, customerData, settingsData, auditData] = await Promise.all([...baseRequests, ...adminRequests]);
+        if (!ignore) {
+          setProducts(productData);
+          setCustomers(customerData);
+          setSettings(settingsData);
+          setAuditLogs(auditData);
+          setStatus("ready");
+        }
+      } catch (err) {
+        if (!ignore) {
+          notify("error", err.message);
+          setStatus("error");
+        }
+      }
+    }
+
+    loadAdminData();
+    return () => {
+      ignore = true;
+    };
+  }, [isAdmin, notify]);
+
+  function editProduct(product) {
+    setEditingProductId(product.id);
+    setProductForm({
+      stockCode: product.stockCode,
+      name: product.name,
+      category: product.category,
+      price: product.price,
+      stockQuantity: product.stockQuantity
+    });
+  }
+
+  function editCustomer(customer) {
+    setEditingCustomerId(customer.id);
+    setCustomerForm({
+      name: customer.name,
+      phone: customer.phone,
+      email: customer.email,
+      address: customer.address,
+      taxNumber: customer.taxNumber
+    });
+  }
+
+  async function saveProduct(event) {
+    event.preventDefault();
+    if (!isAdmin) return notify("error", "Bu işlem için admin yetkisi gerekiyor.");
+    try {
+      const method = editingProductId ? "PUT" : "POST";
+      const path = editingProductId ? `/products/${editingProductId}` : "/products";
+      await fetchJson(path, {
+        method,
+        body: JSON.stringify({
+          ...productForm,
+          price: Number(productForm.price),
+          stockQuantity: Number(productForm.stockQuantity)
+        })
+      });
+      notify("success", editingProductId ? "Ürün güncellendi." : "Ürün eklendi.");
+      setProductForm(emptyProductForm);
+      setEditingProductId(null);
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+      onDataChanged();
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function deleteProduct(id) {
+    if (!isAdmin) return notify("error", "Bu işlem için admin yetkisi gerekiyor.");
+    try {
+      await fetchJson(`/products/${id}`, { method: "DELETE" });
+      notify("success", "Ürün silindi.");
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+      onDataChanged();
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function saveCustomer(event) {
+    event.preventDefault();
+    if (!can(session.user, ["Admin", "Sales"])) return notify("error", "Bu işlem için satış veya admin yetkisi gerekiyor.");
+    try {
+      const method = editingCustomerId ? "PUT" : "POST";
+      const path = editingCustomerId ? `/customers/${editingCustomerId}` : "/customers";
+      await fetchJson(path, { method, body: JSON.stringify(customerForm) });
+      notify("success", editingCustomerId ? "Müşteri güncellendi." : "Müşteri eklendi.");
+      setCustomerForm(emptyCustomerForm);
+      setEditingCustomerId(null);
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function deleteCustomer(id) {
+    if (!isAdmin) return notify("error", "Bu işlem için admin yetkisi gerekiyor.");
+    try {
+      await fetchJson(`/customers/${id}`, { method: "DELETE" });
+      notify("success", "Müşteri silindi.");
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function saveSettings(event) {
+    event.preventDefault();
+    if (!isAdmin) return notify("error", "Bu işlem için admin yetkisi gerekiyor.");
+    try {
+      const updated = await fetchJson("/admin/settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          ...settings,
+          taxRate: Number(settings.taxRate),
+          lowStockThreshold: Number(settings.lowStockThreshold)
+        })
+      });
+      setSettings(updated);
+      notify("success", "Ayarlar kaydedildi.");
+      await reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin);
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  async function downloadBackup() {
+    if (!isAdmin) return notify("error", "Bu işlem için admin yetkisi gerekiyor.");
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/backup`, {
+        headers: { Authorization: `Bearer ${readSession()?.token}` }
+      });
+      if (!response.ok) throw new Error("Yedek indirilemedi.");
+      const blob = await response.blob();
+      downloadBlob(blob, "mini-order-backup.json");
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
+  return (
+    <section className="page-section admin-page">
+      <div className="section-header">
+        <div>
+          <p className="eyebrow">Yönetim</p>
+          <h2>Ticari ayarlar ve kayıt yönetimi</h2>
+        </div>
+        <button className="ghost-action" type="button" onClick={downloadBackup} disabled={!isAdmin}>
+          <Download size={16} />
+          <span>Yedek indir</span>
+        </button>
+      </div>
+
+      {status === "loading" && <StatusBlock status="loading" />}
+
+      <div className="admin-grid">
+        <form className="admin-panel" onSubmit={saveProduct}>
+          <PanelTitle Icon={PackagePlus} title={editingProductId ? "Ürün düzenle" : "Ürün ekle"} />
+          <FormGrid>
+            <input value={productForm.stockCode} onChange={(event) => setProductForm({ ...productForm, stockCode: event.target.value })} placeholder="Stok kodu" required />
+            <input value={productForm.name} onChange={(event) => setProductForm({ ...productForm, name: event.target.value })} placeholder="Ürün adı" required />
+            <input value={productForm.category} onChange={(event) => setProductForm({ ...productForm, category: event.target.value })} placeholder="Kategori" required />
+            <input type="number" min="0" step="0.01" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} placeholder="Fiyat" required />
+            <input type="number" min="0" value={productForm.stockQuantity} onChange={(event) => setProductForm({ ...productForm, stockQuantity: event.target.value })} placeholder="Stok" required />
+          </FormGrid>
+          <div className="form-actions">
+            <button className="primary-action" type="submit" disabled={!isAdmin}>
+              <Save size={16} />
+              <span>{editingProductId ? "Güncelle" : "Ekle"}</span>
+            </button>
+            {editingProductId && (
+              <button className="ghost-action" type="button" onClick={() => { setEditingProductId(null); setProductForm(emptyProductForm); }}>
+                <X size={15} />
+                <span>Vazgeç</span>
+              </button>
+            )}
+          </div>
+          <CompactList
+            items={products}
+            primary={(item) => item.name}
+            secondary={(item) => `${item.stockCode} - ${item.category} - ${currencyFormatter.format(item.price)}`}
+            onEdit={editProduct}
+            onDelete={deleteProduct}
+            canDelete={isAdmin}
+          />
+        </form>
+
+        <form className="admin-panel" onSubmit={saveCustomer}>
+          <PanelTitle Icon={UserPlus} title={editingCustomerId ? "Müşteri düzenle" : "Müşteri ekle"} />
+          <FormGrid>
+            <input value={customerForm.name} onChange={(event) => setCustomerForm({ ...customerForm, name: event.target.value })} placeholder="Müşteri adı" required />
+            <input value={customerForm.phone} onChange={(event) => setCustomerForm({ ...customerForm, phone: event.target.value })} placeholder="Telefon" />
+            <input type="email" value={customerForm.email} onChange={(event) => setCustomerForm({ ...customerForm, email: event.target.value })} placeholder="E-posta" />
+            <input value={customerForm.taxNumber} onChange={(event) => setCustomerForm({ ...customerForm, taxNumber: event.target.value })} placeholder="Vergi no" />
+            <input value={customerForm.address} onChange={(event) => setCustomerForm({ ...customerForm, address: event.target.value })} placeholder="Adres" />
+          </FormGrid>
+          <div className="form-actions">
+            <button className="primary-action" type="submit" disabled={!can(session.user, ["Admin", "Sales"])}>
+              <Save size={16} />
+              <span>{editingCustomerId ? "Güncelle" : "Ekle"}</span>
+            </button>
+            {editingCustomerId && (
+              <button className="ghost-action" type="button" onClick={() => { setEditingCustomerId(null); setCustomerForm(emptyCustomerForm); }}>
+                <X size={15} />
+                <span>Vazgeç</span>
+              </button>
+            )}
+          </div>
+          <CompactList
+            items={customers}
+            primary={(item) => item.name}
+            secondary={(item) => `${item.phone || "Telefon yok"} - ${item.email || "E-posta yok"}`}
+            onEdit={editCustomer}
+            onDelete={deleteCustomer}
+            canDelete={isAdmin}
+          />
+        </form>
+
+        <form className="admin-panel" onSubmit={saveSettings}>
+          <PanelTitle Icon={Settings} title="Firma ayarları" />
+          <FormGrid>
+            <input value={settings.companyName} onChange={(event) => setSettings({ ...settings, companyName: event.target.value })} placeholder="Firma adı" required />
+            <input value={settings.currencyCode} onChange={(event) => setSettings({ ...settings, currencyCode: event.target.value })} placeholder="Para birimi" required />
+            <input type="number" min="0" step="0.01" value={settings.taxRate} onChange={(event) => setSettings({ ...settings, taxRate: event.target.value })} placeholder="KDV oranı" required />
+            <input type="number" min="0" value={settings.lowStockThreshold} onChange={(event) => setSettings({ ...settings, lowStockThreshold: event.target.value })} placeholder="Kritik stok eşiği" required />
+          </FormGrid>
+          <button className="primary-action" type="submit" disabled={!isAdmin}>
+            <Save size={16} />
+            <span>Ayarları kaydet</span>
+          </button>
+        </form>
+
+        <section className="admin-panel audit-panel">
+          <PanelTitle Icon={FileText} title="Audit log" />
+          {!isAdmin && <p className="muted">Audit kayıtları sadece admin rolüyle görüntülenir.</p>}
+          {isAdmin && auditLogs.length === 0 && <p className="muted">Henüz işlem kaydı yok.</p>}
+          {isAdmin && (
+            <div className="audit-list">
+              {auditLogs.map((log) => (
+                <div className="audit-row" key={log.id}>
+                  <strong>{log.action}</strong>
+                  <span>{log.actor} - {log.entityName} #{log.entityId}</span>
+                  <small>{dateFormatter.format(new Date(log.createdAtUtc))}</small>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </section>
+  );
 }
 
-function OrderDetailModal({ detailStatus, onCancel, onClose, onDelete, onStatusChange, order }) {
-  if (!order && detailStatus !== "loading") {
-    return null;
-  }
+async function reloadLists(setProducts, setCustomers, setAuditLogs, isAdmin) {
+  const [productData, customerData, auditData] = await Promise.all([
+    fetchJson("/products"),
+    fetchJson("/customers"),
+    isAdmin ? fetchJson("/admin/audit") : Promise.resolve([])
+  ]);
+  setProducts(productData);
+  setCustomers(customerData);
+  setAuditLogs(auditData);
+}
+
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function OrderDetailModal({ canCancel, canDelete, canManageStatus, detailStatus, onCancel, onClose, onDelete, onInvoice, onStatusChange, order }) {
+  if (!order && detailStatus !== "loading") return null;
 
   return (
     <div className="modal-backdrop" role="presentation">
@@ -917,7 +1397,7 @@ function OrderDetailModal({ detailStatus, onCancel, onClose, onDelete, onStatusC
             </div>
             <label className="select-field">
               <SlidersHorizontal size={16} />
-              <select value={order.status} onChange={(event) => onStatusChange(event.target.value)} disabled={order.status === "İptal edildi"}>
+              <select value={order.status} onChange={(event) => onStatusChange(event.target.value)} disabled={!canManageStatus || order.status === "İptal edildi"}>
                 {orderStatuses.map((status) => (
                   <option key={status} value={status}>
                     {status}
@@ -938,11 +1418,15 @@ function OrderDetailModal({ detailStatus, onCancel, onClose, onDelete, onStatusC
               ))}
             </div>
             <div className="modal-actions">
-              <button className="clear-cart" disabled={order.status === "İptal edildi"} onClick={onCancel} type="button">
+              <button className="ghost-action" onClick={() => onInvoice(order.id)} type="button">
+                <Download size={16} />
+                <span>Fatura</span>
+              </button>
+              <button className="clear-cart" disabled={!canCancel || order.status === "İptal edildi"} onClick={onCancel} type="button">
                 <X size={16} />
                 <span>İptal et</span>
               </button>
-              <button className="danger-action" onClick={onDelete} type="button">
+              <button className="danger-action" disabled={!canDelete} onClick={onDelete} type="button">
                 <Trash2 size={16} />
                 <span>Sil</span>
               </button>
@@ -954,16 +1438,50 @@ function OrderDetailModal({ detailStatus, onCancel, onClose, onDelete, onStatusC
   );
 }
 
+function CompactList({ items, primary, secondary, onEdit, onDelete, canDelete }) {
+  return (
+    <div className="compact-list">
+      {items.slice(0, 8).map((item) => (
+        <div className="compact-row" key={item.id}>
+          <span>
+            <strong>{primary(item)}</strong>
+            <small>{secondary(item)}</small>
+          </span>
+          <div>
+            <button className="icon-action" type="button" onClick={() => onEdit(item)} aria-label="Düzenle">
+              <Save size={15} />
+            </button>
+            <button className="icon-action danger" type="button" onClick={() => onDelete(item.id)} disabled={!canDelete} aria-label="Sil">
+              <Trash2 size={15} />
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PanelTitle({ Icon, title }) {
+  return (
+    <div className="panel-title">
+      <Icon size={18} />
+      <h3>{title}</h3>
+    </div>
+  );
+}
+
+function FormGrid({ children }) {
+  return <div className="form-grid">{children}</div>;
+}
+
 function Toast({ toast, onClose }) {
   useEffect(() => {
     if (!toast) return undefined;
-
     const timeoutId = setTimeout(onClose, 3200);
     return () => clearTimeout(timeoutId);
   }, [onClose, toast]);
 
   if (!toast) return null;
-
   const isError = toast.type === "error";
 
   return (
@@ -996,20 +1514,8 @@ function StatusBlock({ status, error, empty, emptyText }) {
     );
   }
 
-  if (empty) {
-    return <p className="muted empty-text">{emptyText}</p>;
-  }
-
+  if (empty) return <p className="muted empty-text">{emptyText}</p>;
   return null;
-}
-
-function EmptyDetail() {
-  return (
-    <div className="empty-detail">
-      <ReceiptText size={34} />
-      <p>Sipariş seçilmedi.</p>
-    </div>
-  );
 }
 
 function MiniMetric({ Icon, label, value }) {

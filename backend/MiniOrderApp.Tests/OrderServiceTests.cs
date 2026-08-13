@@ -23,6 +23,7 @@ public class OrderServiceTests
                 CustomerName = "Test Customer",
                 Items = [new CreateOrderItemRequest { ProductId = 1, Quantity = 99 }]
             },
+            "test-user",
             CancellationToken.None);
 
         var product = await fixture.DbContext.Products.SingleAsync(product => product.Id == 1);
@@ -50,6 +51,7 @@ public class OrderServiceTests
                     new CreateOrderItemRequest { ProductId = 2, Quantity = 4 }
                 ]
             },
+            "test-user",
             CancellationToken.None);
 
         var keyboard = await fixture.DbContext.Products.SingleAsync(product => product.Id == 1);
@@ -77,9 +79,10 @@ public class OrderServiceTests
                 CustomerName = "Example Customer",
                 Items = [new CreateOrderItemRequest { ProductId = 1, Quantity = 2 }]
             },
+            "test-user",
             CancellationToken.None);
 
-        var cancelled = await service.CancelOrderAsync(created.Value!.Id, CancellationToken.None);
+        var cancelled = await service.CancelOrderAsync(created.Value!.Id, "test-user", CancellationToken.None);
         var keyboard = await fixture.DbContext.Products.SingleAsync(product => product.Id == 1);
 
         Assert.True(cancelled.Succeeded);
@@ -95,7 +98,8 @@ public class OrderServiceTests
 
         var result = await productService.UpdateProductStockAsync(
             1,
-            new UpdateProductStockRequest { StockQuantity = 44 },
+            new UpdateProductStockRequest { StockQuantity = 44, Reason = "Test stock correction" },
+            "test-user",
             CancellationToken.None);
 
         var keyboard = await fixture.DbContext.Products.SingleAsync(product => product.Id == 1);
@@ -137,12 +141,17 @@ public class OrderServiceTests
         public OrderService CreateOrderService()
         {
             var productService = CreateProductService();
-            return new OrderService(DbContext, productService);
+            return new OrderService(DbContext, productService, CreateAuditService());
         }
 
         public ProductService CreateProductService()
         {
-            return new ProductService(DbContext, _cache);
+            return new ProductService(DbContext, _cache, CreateAuditService());
+        }
+
+        public AuditService CreateAuditService()
+        {
+            return new AuditService(DbContext);
         }
 
         public async ValueTask DisposeAsync()

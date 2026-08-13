@@ -14,5 +14,7 @@ public enum ServiceErrorType
 {
     Validation,
     NotFound,
-    Conflict
+    Conflict,
+    Unauthorized,
+    Forbidden
 }
