@@ -4,12 +4,14 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using MiniOrderApp.Api.Data;
 using MiniOrderApp.Api.Dtos;
+using MiniOrderApp.Api.Models;
 
 namespace MiniOrderApp.Api.Services;
 
 public class AuthService(AppDbContext dbContext) : IAuthService
 {
     private static readonly ConcurrentDictionary<string, UserDto> Sessions = new();
+    private static readonly string[] PublicRoles = [UserRoles.Sales, UserRoles.Warehouse];
 
     public static string HashPassword(string password)
     {
@@ -30,6 +32,33 @@ public class AuthService(AppDbContext dbContext) : IAuthService
         {
             return ServiceResult<LoginResponse>.Failure("Invalid username or password.", ServiceErrorType.Validation);
         }
+
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var userDto = new UserDto(user.Id, user.Username, user.DisplayName, user.Role);
+        Sessions[token] = userDto;
+
+        return ServiceResult<LoginResponse>.Success(new LoginResponse(token, userDto));
+    }
+
+    public async Task<ServiceResult<LoginResponse>> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
+    {
+        var username = request.Username.Trim().ToLowerInvariant();
+        if (await dbContext.AppUsers.AnyAsync(user => user.Username.ToLower() == username, cancellationToken))
+        {
+            return ServiceResult<LoginResponse>.Failure("Username already exists.", ServiceErrorType.Conflict);
+        }
+
+        var role = PublicRoles.Contains(request.Role) ? request.Role : UserRoles.Sales;
+        var user = new AppUser
+        {
+            Username = username,
+            DisplayName = request.DisplayName.Trim(),
+            Role = role,
+            PasswordHash = HashPassword(request.Password)
+        };
+
+        dbContext.AppUsers.Add(user);
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         var userDto = new UserDto(user.Id, user.Username, user.DisplayName, user.Role);

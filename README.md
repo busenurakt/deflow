@@ -79,6 +79,7 @@ dotnet test
 ## Temel API Endpointleri
 
 - `POST /api/auth/login`
+- `POST /api/auth/register`
 - `GET /api/auth/me`
 - `GET /api/products`
 - `POST /api/products`

@@ -109,6 +109,37 @@ public class OrderServiceTests
         Assert.Equal(44, keyboard.StockQuantity);
     }
 
+    [Fact]
+    public async Task Register_WhenUsernameAlreadyExists_ReturnsConflict()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var authService = fixture.CreateAuthService();
+
+        var first = await authService.RegisterAsync(
+            new RegisterRequest
+            {
+                Username = "newuser",
+                Password = "Secret123!",
+                DisplayName = "New User",
+                Role = UserRoles.Sales
+            },
+            CancellationToken.None);
+
+        var second = await authService.RegisterAsync(
+            new RegisterRequest
+            {
+                Username = "newuser",
+                Password = "Secret123!",
+                DisplayName = "New User",
+                Role = UserRoles.Sales
+            },
+            CancellationToken.None);
+
+        Assert.True(first.Succeeded);
+        Assert.False(second.Succeeded);
+        Assert.Equal(ServiceErrorType.Conflict, second.ErrorType);
+    }
+
     private sealed class TestFixture : IAsyncDisposable
     {
         private readonly SqliteConnection _connection;
@@ -152,6 +183,11 @@ public class OrderServiceTests
         public AuditService CreateAuditService()
         {
             return new AuditService(DbContext);
+        }
+
+        public AuthService CreateAuthService()
+        {
+            return new AuthService(DbContext);
         }
 
         public async ValueTask DisposeAsync()
