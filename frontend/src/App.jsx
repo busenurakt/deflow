@@ -248,7 +248,7 @@ export default function App() {
 
       <div className="page-frame" key={activeTab}>
         {activeTab === "products" && <ProductList notify={showToast} onDataChanged={refreshData} session={session} version={productsVersion} />}
-        {activeTab === "create" && <CreateOrder notify={showToast} onOrderCreated={handleOrderCreated} productsVersion={productsVersion} />}
+        {activeTab === "create" && <CreateOrder notify={showToast} onOrderCreated={handleOrderCreated} productsVersion={productsVersion} session={session} />}
         {activeTab === "orders" && <OrderList notify={showToast} onDataChanged={refreshData} session={session} version={ordersVersion} />}
         {activeTab === "admin" && <AdminPage notify={showToast} onDataChanged={refreshData} session={session} />}
       </div>
@@ -767,7 +767,7 @@ function ProductCard({ product, index, onStockUpdate, canManageStock }) {
   );
 }
 
-function CreateOrder({ notify, onOrderCreated, productsVersion }) {
+function CreateOrder({ notify, onOrderCreated, productsVersion, session }) {
   const [products, setProducts] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
@@ -816,7 +816,8 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
 
   const estimatedTotal = selectedLines.reduce((total, item) => total + item.lineTotal, 0);
   const selectedQuantity = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
-  const canSubmit = customerName.trim().length >= 2 && selectedItems.length > 0 && status !== "submitting";
+  const canCreateOrders = can(session.user, ["Admin", "Sales"]);
+  const canSubmit = canCreateOrders && customerName.trim().length >= 2 && selectedItems.length > 0 && status !== "submitting";
   const hasCriticalSelection = selectedLines.some((line) => line.product && line.product.stockQuantity <= 10);
 
   function selectCustomer(value) {
@@ -977,7 +978,7 @@ function CreateOrder({ notify, onOrderCreated, productsVersion }) {
           )}
           <button className="primary-action wide" type="submit" disabled={!canSubmit}>
             <ShoppingCart size={17} />
-            <span>{status === "submitting" ? "Kaydediliyor..." : "Siparişi kaydet"}</span>
+            <span>{!canCreateOrders ? "Satış yetkisi gerekli" : status === "submitting" ? "Kaydediliyor..." : "Siparişi kaydet"}</span>
           </button>
         </aside>
       </form>
@@ -1325,7 +1326,7 @@ function AdminPage({ notify, onDataChanged, session }) {
       });
       if (!response.ok) throw new Error("Yedek indirilemedi.");
       const blob = await response.blob();
-      downloadBlob(blob, "mini-order-backup.json");
+      downloadBlob(blob, "deposystem-backup.json");
     } catch (err) {
       notify("error", err.message);
     }

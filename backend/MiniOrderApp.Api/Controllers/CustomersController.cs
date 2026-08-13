@@ -39,7 +39,7 @@ public class CustomersController(ICustomerService customerService, IAuthService 
     public async Task<IActionResult> DeleteCustomer(int id, CancellationToken cancellationToken)
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
-        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await customerService.DeleteCustomerAsync(id, auth.Value!.DisplayName, cancellationToken);
         if (result.Succeeded) return NoContent();
@@ -54,6 +54,6 @@ public class CustomersController(ICustomerService customerService, IAuthService 
 
     private ActionResult<T> ToAuthResult<T>(ServiceResult<UserDto> result)
     {
-        return result.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        return result.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
     }
 }

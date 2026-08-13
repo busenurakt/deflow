@@ -20,7 +20,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         CancellationToken cancellationToken)
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Sales], cancellationToken);
-        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await orderService.CreateOrderAsync(request, auth.Value!.DisplayName, cancellationToken);
         if (!result.Succeeded)
@@ -91,7 +91,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         CancellationToken cancellationToken)
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Warehouse], cancellationToken);
-        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await orderService.UpdateOrderStatusAsync(id, request, auth.Value!.DisplayName, cancellationToken);
         return ToOrderActionResult(result);
@@ -103,7 +103,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
     public async Task<ActionResult<OrderDetailDto>> CancelOrder(int id, CancellationToken cancellationToken)
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Sales], cancellationToken);
-        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await orderService.CancelOrderAsync(id, auth.Value!.DisplayName, cancellationToken);
         return ToOrderActionResult(result);
@@ -115,7 +115,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
     public async Task<IActionResult> DeleteOrder(int id, CancellationToken cancellationToken)
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
-        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await orderService.DeleteOrderAsync(id, auth.Value!.DisplayName, cancellationToken);
         if (result.Succeeded)
@@ -142,7 +142,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
 
         var lines = new List<string>
         {
-            "MINI ORDER APP FATURA",
+            "DEPOSYSTEM FATURA",
             $"Siparis No: {order.Id}",
             $"Musteri: {order.CustomerName}",
             $"Tarih: {order.CreatedAtUtc:yyyy-MM-dd HH:mm}",

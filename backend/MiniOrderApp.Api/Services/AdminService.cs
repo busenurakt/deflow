@@ -53,7 +53,7 @@ public class AdminService(AppDbContext dbContext, IAuditService auditService) : 
 
     private async Task<AppSettings> GetOrCreateSettingsAsync(CancellationToken cancellationToken)
     {
-        var settings = await dbContext.AppSettings.FirstOrDefaultAsync(cancellationToken);
+        var settings = await dbContext.AppSettings.OrderBy(item => item.Id).FirstOrDefaultAsync(cancellationToken);
         if (settings is not null) return settings;
 
         settings = new AppSettings();

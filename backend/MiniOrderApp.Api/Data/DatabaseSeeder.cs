@@ -8,9 +8,14 @@ public static class DatabaseSeeder
 {
     public static async Task SeedProductsAsync(AppDbContext dbContext, CancellationToken cancellationToken = default)
     {
-        if (!await dbContext.AppSettings.AnyAsync(cancellationToken))
+        var settings = await dbContext.AppSettings.OrderBy(item => item.Id).FirstOrDefaultAsync(cancellationToken);
+        if (settings is null)
         {
             dbContext.AppSettings.Add(new AppSettings());
+        }
+        else if (settings.CompanyName == "Mini Order App")
+        {
+            settings.CompanyName = "deposystem";
         }
 
         if (!await dbContext.AppUsers.AnyAsync(cancellationToken))

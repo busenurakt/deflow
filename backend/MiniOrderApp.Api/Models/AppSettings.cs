@@ -8,7 +8,7 @@ public class AppSettings
 
     [Required]
     [MaxLength(160)]
-    public string CompanyName { get; set; } = "Mini Order App";
+    public string CompanyName { get; set; } = "deposystem";
 
     [Required]
     [MaxLength(8)]

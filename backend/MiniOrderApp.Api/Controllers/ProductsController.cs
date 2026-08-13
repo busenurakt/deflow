@@ -58,7 +58,7 @@ public class ProductsController(IProductService productService, IAuthService aut
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Warehouse], cancellationToken);
         if (!auth.Succeeded)
         {
-            return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+            return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
         }
 
         var result = await productService.UpdateProductStockAsync(id, request, auth.Value!.DisplayName, cancellationToken);
@@ -80,7 +80,7 @@ public class ProductsController(IProductService productService, IAuthService aut
     public async Task<ActionResult<ProductDto>> CreateProduct(UpsertProductRequest request, CancellationToken cancellationToken)
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
-        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await productService.CreateProductAsync(request, auth.Value!.DisplayName, cancellationToken);
         if (!result.Succeeded) return StatusCode(result.ErrorType == ServiceErrorType.Conflict ? 409 : 400, new ProblemDetails { Detail = result.ErrorMessage });
@@ -92,7 +92,7 @@ public class ProductsController(IProductService productService, IAuthService aut
     public async Task<ActionResult<ProductDto>> UpdateProduct(int id, UpsertProductRequest request, CancellationToken cancellationToken)
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
-        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await productService.UpdateProductAsync(id, request, auth.Value!.DisplayName, cancellationToken);
         if (!result.Succeeded) return StatusCode(result.ErrorType == ServiceErrorType.Conflict ? 409 : 404, new ProblemDetails { Detail = result.ErrorMessage });
@@ -103,7 +103,7 @@ public class ProductsController(IProductService productService, IAuthService aut
     public async Task<IActionResult> DeleteProduct(int id, CancellationToken cancellationToken)
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
-        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : Forbid();
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await productService.DeleteProductAsync(id, auth.Value!.DisplayName, cancellationToken);
         if (result.Succeeded) return NoContent();

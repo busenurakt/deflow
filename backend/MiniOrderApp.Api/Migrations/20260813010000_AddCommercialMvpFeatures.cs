@@ -73,7 +73,7 @@ public partial class AddCommercialMvpFeatures : Migration
         migrationBuilder.CreateIndex(name: "IX_AppUsers_Username", table: "AppUsers", column: "Username", unique: true);
         migrationBuilder.CreateIndex(name: "IX_Orders_CustomerId", table: "Orders", column: "CustomerId");
 
-        migrationBuilder.Sql("INSERT INTO AppSettings (CompanyName, CurrencyCode, TaxRate, LowStockThreshold) VALUES ('Mini Order App', 'TRY', 20, 10);");
+        migrationBuilder.Sql("INSERT INTO AppSettings (CompanyName, CurrencyCode, TaxRate, LowStockThreshold) VALUES ('deposystem', 'TRY', 20, 10);");
         migrationBuilder.Sql($"INSERT INTO AppUsers (Username, DisplayName, Role, PasswordHash) VALUES ('admin', 'Admin Kullanıcı', 'Admin', '{AuthService.HashPassword("Admin123!")}');");
         migrationBuilder.Sql($"INSERT INTO AppUsers (Username, DisplayName, Role, PasswordHash) VALUES ('satis', 'Satış Kullanıcısı', 'Sales', '{AuthService.HashPassword("Satis123!")}');");
         migrationBuilder.Sql($"INSERT INTO AppUsers (Username, DisplayName, Role, PasswordHash) VALUES ('depo', 'Depo Kullanıcısı', 'Warehouse', '{AuthService.HashPassword("Depo123!")}');");
