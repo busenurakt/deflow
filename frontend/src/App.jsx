@@ -306,12 +306,10 @@ function LoginScreen({ onLogin }) {
   return (
     <section className="auth-stage">
       <div className="auth-showcase">
-        <h1 className="auth-title">
-          <span className="title-kicker">
-            <ShieldCheck size={18} />
-            Operasyon Paneli
-          </span>
-        </h1>
+        <div className="system-badge">
+          <span />
+          Sistem aktif
+        </div>
 
         <div className="auth-content">
           <div className="auth-visual" aria-hidden="true">
@@ -345,6 +343,11 @@ function LoginScreen({ onLogin }) {
           </div>
 
           <div className="login-panel">
+          <div className="auth-panel-heading">
+            <p>Hoş geldin</p>
+            <h1>{mode === "login" ? "Hesabınla devam et" : "Yeni hesap oluştur"}</h1>
+          </div>
+
           <div className="auth-toggle" role="tablist" aria-label="Kimlik doğrulama modu">
             <button className={mode === "login" ? "active" : ""} type="button" onClick={() => switchMode("login")}>
               <ShieldCheck size={16} />
@@ -358,7 +361,7 @@ function LoginScreen({ onLogin }) {
 
           <div>
             <p className="eyebrow">{mode === "login" ? "Hesap doğrulama" : "Yeni kullanıcı"}</p>
-            <h2>{mode === "login" ? "Panel hesabınla devam et" : "Yeni operasyon hesabı aç"}</h2>
+            <h2>{mode === "login" ? "Yetkili panele giriş" : "Rolünü seç ve devam et"}</h2>
           </div>
 
           <form className="login-form" onSubmit={submit}>
