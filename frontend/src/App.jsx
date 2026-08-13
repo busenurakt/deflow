@@ -306,6 +306,16 @@ function LoginScreen({ onLogin }) {
   return (
     <section className="auth-stage">
       <div className="auth-showcase">
+        <div className="auth-product-badge">
+          <span className="product-badge-icon">
+            <Sparkles size={17} />
+          </span>
+          <span>
+            <strong>Order Control</strong>
+            <small>Sipariş • Stok • Fatura</small>
+          </span>
+        </div>
+
         <div className="auth-content">
           <div className="auth-visual" aria-hidden="true">
             <div className="motion-orbit">
