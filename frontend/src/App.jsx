@@ -315,9 +315,6 @@ function LoginScreen({ onLogin }) {
     <section className="auth-stage">
       <div className="auth-showcase">
         <div className="auth-product-badge">
-          <span className="product-badge-icon">
-            <Sparkles size={17} />
-          </span>
           <span>
             <strong>deposystem</strong>
             <small>Orders • Stock • Invoices</small>
