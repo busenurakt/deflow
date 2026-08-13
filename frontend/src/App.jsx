@@ -306,7 +306,10 @@ function LoginScreen({ onLogin }) {
   return (
     <section className="auth-stage">
       <div className="auth-showcase">
-        <h1>Operasyon paneline güvenli giriş</h1>
+        <h1 className="auth-title">
+          <span>Operasyon paneline</span>
+          <strong>güvenli giriş</strong>
+        </h1>
 
         <div className="auth-content">
           <div className="auth-visual" aria-hidden="true">
