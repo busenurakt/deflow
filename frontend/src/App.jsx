@@ -206,7 +206,7 @@ export default function App() {
             <span className="brand-icon">
               <Sparkles size={18} />
             </span>
-            <span>Mini Order App</span>
+            <span>deposystem</span>
           </div>
           <h1>Satış operasyon paneli</h1>
           <p className="subtitle">
@@ -311,7 +311,7 @@ function LoginScreen({ onLogin }) {
             <Sparkles size={17} />
           </span>
           <span>
-            <strong>Ordexa</strong>
+            <strong>deposystem</strong>
             <small>Orders • Stock • Invoices</small>
           </span>
         </div>
