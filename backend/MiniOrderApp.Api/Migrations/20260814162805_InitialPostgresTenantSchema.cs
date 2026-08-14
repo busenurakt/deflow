@@ -222,9 +222,9 @@ namespace MiniOrderApp.Api.Migrations
                 columns: new[] { "CompanyId", "Role" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_AppUsers_Username",
+                name: "IX_AppUsers_CompanyId_Username",
                 table: "AppUsers",
-                column: "Username",
+                columns: new[] { "CompanyId", "Username" },
                 unique: true);
 
             migrationBuilder.CreateIndex(

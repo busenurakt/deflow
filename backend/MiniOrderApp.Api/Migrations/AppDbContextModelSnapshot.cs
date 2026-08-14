@@ -90,10 +90,10 @@ namespace MiniOrderApp.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Username")
-                        .IsUnique();
-
                     b.HasIndex("CompanyId", "Role");
+
+                    b.HasIndex("CompanyId", "Username")
+                        .IsUnique();
 
                     b.ToTable("AppUsers");
                 });

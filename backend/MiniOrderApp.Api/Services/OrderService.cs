@@ -117,7 +117,7 @@ public class OrderService(
         return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
     }
 
-    public async Task<IReadOnlyList<OrderSummaryDto>> GetOrdersAsync(int companyId, string? status, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OrderSummaryDto>> GetOrdersAsync(int companyId, string? status, DateTime? from, DateTime? to, CancellationToken cancellationToken)
     {
         var query = dbContext.Orders.AsNoTracking().Where(order => order.CompanyId == companyId);
 
@@ -125,6 +125,18 @@ public class OrderService(
         {
             var normalizedStatus = status.Trim().ToLowerInvariant();
             query = query.Where(order => order.Status.ToLower() == normalizedStatus);
+        }
+
+        if (from.HasValue)
+        {
+            var fromUtc = DateTime.SpecifyKind(from.Value.Date, DateTimeKind.Utc);
+            query = query.Where(order => order.CreatedAtUtc >= fromUtc);
+        }
+
+        if (to.HasValue)
+        {
+            var toUtc = DateTime.SpecifyKind(to.Value.Date.AddDays(1), DateTimeKind.Utc);
+            query = query.Where(order => order.CreatedAtUtc < toUtc);
         }
 
         return await query

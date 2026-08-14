@@ -5,6 +5,7 @@ deposystem; ürün, stok, müşteri, sipariş, fatura, rapor ve yönetim işleml
 ## Özellikler
 
 - Firma bazlı çoklu kullanım: her kayıt olan kullanıcı kendi şirket hesabını açar
+- Firma içinde tekil kullanıcı adı ve opsiyonel firma koduyla giriş
 - Rol bazlı giriş: Admin, Sales, Warehouse
 - Token kontrollü API erişimi ve role göre yetki sınırları
 - PBKDF2 ile güçlendirilmiş şifre saklama
@@ -15,13 +16,14 @@ deposystem; ürün, stok, müşteri, sipariş, fatura, rapor ve yönetim işleml
 - Müşteri ekleme, güncelleme, silme ve siparişte gerçek müşteri seçimi
 - Sipariş oluşturma, durum güncelleme, iptal ve admin silme
 - Sipariş detay modalı ve KDV/firma bilgili PDF fatura indirme
-- Sipariş CSV raporu indirme
+- Sipariş CSV raporu indirme ve veritabanı seviyesinde tarih/durum filtresi
+- PWA manifest, ikon ve offline ekran desteği
 - Günlük satış, çok satan ürünler, tamamlanma oranı ve özet dashboard metrikleri
 - Firma ayarları, audit log ve JSON yedek indirme
 - PostgreSQL migration + development demo seed data
 - xUnit business testleri
 
-> Not: Demo kullanıcı, ürün ve müşteri verileri sadece `Development` ortamında `SeedDemoData=true` iken eklenir. Production için `SeedDemoData=false` ayarı hazırdır.
+> Not: Demo ürün ve müşteri verileri sadece `Development` ortamında `SeedDemoData=true` iken eklenir. Production için `SeedDemoData=false` ayarı hazırdır.
 > Production ortamında `ConnectionStrings__DefaultConnection` ve `Auth__TokenSigningKey` değerleri ortam değişkeni olarak verilmelidir.
 
 ## Teknolojiler
@@ -79,9 +81,9 @@ http://localhost:5000/swagger
 
 ## Demo Kullanım
 
-Development ortamında örnek admin, satış ve depo kullanıcıları seed edilir. Demo erişim bilgilerini uygulama ekranında göstermek yerine teslim notunda ayrıca paylaşmak daha güvenlidir.
-
 Yeni firma hesabı açmak için giriş ekranındaki `Üye ol` sekmesinden firma adı, ad soyad, kullanıcı adı ve şifre girilir. İlk kullanıcı otomatik olarak `Admin` rolüyle oluşturulur.
+
+Girişte firma kodu opsiyoneldir. Aynı kullanıcı adı birden fazla firmada varsa firma kodu girilerek doğru firma hesabına giriş yapılır. Firma kodu oturum bilgisinde firma adının yanında görünür.
 
 ## Test
 

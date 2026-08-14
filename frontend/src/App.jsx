@@ -225,7 +225,7 @@ export default function App() {
         <div className="top-actions">
           <div className="session-pill">
             <UserRound size={16} />
-            <small>{session.user.companyName}</small>
+            <small>{session.user.companyName}{session.user.companySlug ? ` / ${session.user.companySlug}` : ""}</small>
             <span>{session.user.displayName}</span>
             <strong>{session.user.role}</strong>
             <button type="button" onClick={handleLogout} aria-label="Çıkış yap">
@@ -271,6 +271,7 @@ function LoginScreen({ onLogin }) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [companySlug, setCompanySlug] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [status, setStatus] = useState("idle");
@@ -284,7 +285,7 @@ function LoginScreen({ onLogin }) {
     try {
       const path = mode === "login" ? "/auth/login" : "/auth/register";
       const payload = mode === "login"
-        ? { username, password }
+        ? { username, password, companySlug }
         : { username, password, displayName, companyName };
       const data = await fetchJson(path, {
         method: "POST",
@@ -304,9 +305,11 @@ function LoginScreen({ onLogin }) {
     if (nextMode === "login") {
       setUsername("");
       setPassword("");
+      setCompanySlug("");
     } else {
       setUsername("");
       setPassword("");
+      setCompanySlug("");
       setDisplayName("");
       setCompanyName("");
     }
@@ -392,6 +395,12 @@ function LoginScreen({ onLogin }) {
               <span>Kullanıcı adı</span>
               <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" minLength={3} placeholder="kullaniciadi" required />
             </label>
+            {mode === "login" && (
+              <label className="field">
+                <span>Firma kodu</span>
+                <input value={companySlug} onChange={(event) => setCompanySlug(event.target.value)} autoComplete="organization" placeholder="ornek-firma" />
+              </label>
+            )}
             <label className="field">
               <span>Şifre</span>
               <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} placeholder="En az 6 karakter" required />

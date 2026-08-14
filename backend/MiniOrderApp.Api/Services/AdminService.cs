@@ -36,7 +36,7 @@ public class AdminService(AppDbContext dbContext, IAuditService auditService) : 
             return ServiceResult<AdminUserDto>.Failure("Invalid role.", ServiceErrorType.Validation);
         }
 
-        if (await dbContext.AppUsers.AnyAsync(user => user.Username.ToLower() == username, cancellationToken))
+        if (await dbContext.AppUsers.AnyAsync(user => user.CompanyId == companyId && user.Username.ToLower() == username, cancellationToken))
         {
             return ServiceResult<AdminUserDto>.Failure("Username already exists.", ServiceErrorType.Conflict);
         }

@@ -25,14 +25,29 @@ public class AuthService(AppDbContext dbContext, IConfiguration configuration) :
     public async Task<ServiceResult<LoginResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         var username = request.Username.Trim().ToLowerInvariant();
+        var companySlug = NormalizeSlug(request.CompanySlug);
 
-        var user = await dbContext.AppUsers
+        var users = await dbContext.AppUsers
             .Include(user => user.Company)
-            .SingleOrDefaultAsync(user => user.Username.ToLower() == username, cancellationToken);
+            .Where(user => user.Username.ToLower() == username)
+            .ToListAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(companySlug))
+        {
+            users = users
+                .Where(user => user.Company.Slug == companySlug)
+                .ToList();
+        }
+        else if (users.Count > 1)
+        {
+            return ServiceResult<LoginResponse>.Failure("Bu kullanıcı adı birden fazla firmada var. Firma kodunu girmen gerekiyor.", ServiceErrorType.Validation);
+        }
+
+        var user = users.SingleOrDefault();
 
         if (user is null || !VerifyPassword(request.Password, user.PasswordHash))
         {
-            return ServiceResult<LoginResponse>.Failure("Invalid username or password.", ServiceErrorType.Validation);
+            return ServiceResult<LoginResponse>.Failure("Kullanıcı adı veya şifre hatalı.", ServiceErrorType.Validation);
         }
 
         if (!user.PasswordHash.StartsWith("PBKDF2$", StringComparison.Ordinal))
@@ -41,7 +56,7 @@ public class AuthService(AppDbContext dbContext, IConfiguration configuration) :
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        var userDto = new UserDto(user.Id, user.CompanyId, user.Company.Name, user.Username, user.DisplayName, user.Role);
+        var userDto = new UserDto(user.Id, user.CompanyId, user.Company.Name, user.Company.Slug, user.Username, user.DisplayName, user.Role);
         var token = CreateToken(userDto);
 
         return ServiceResult<LoginResponse>.Success(new LoginResponse(token, userDto));
@@ -50,11 +65,6 @@ public class AuthService(AppDbContext dbContext, IConfiguration configuration) :
     public async Task<ServiceResult<LoginResponse>> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
         var username = request.Username.Trim().ToLowerInvariant();
-        if (await dbContext.AppUsers.AnyAsync(user => user.Username.ToLower() == username, cancellationToken))
-        {
-            return ServiceResult<LoginResponse>.Failure("Username already exists.", ServiceErrorType.Conflict);
-        }
-
         var companyName = request.CompanyName.Trim();
         var company = new Company
         {
@@ -76,7 +86,7 @@ public class AuthService(AppDbContext dbContext, IConfiguration configuration) :
         dbContext.AppSettings.Add(new AppSettings { Company = company, CompanyName = companyName });
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var userDto = new UserDto(user.Id, user.CompanyId, company.Name, user.Username, user.DisplayName, user.Role);
+        var userDto = new UserDto(user.Id, user.CompanyId, company.Name, company.Slug, user.Username, user.DisplayName, user.Role);
         var token = CreateToken(userDto);
 
         return ServiceResult<LoginResponse>.Success(new LoginResponse(token, userDto));
@@ -102,7 +112,7 @@ public class AuthService(AppDbContext dbContext, IConfiguration configuration) :
 
         return user is null
             ? null
-            : new UserDto(user.Id, user.CompanyId, user.Company.Name, user.Username, user.DisplayName, user.Role);
+            : new UserDto(user.Id, user.CompanyId, user.Company.Name, user.Company.Slug, user.Username, user.DisplayName, user.Role);
     }
 
     public async Task<ServiceResult<UserDto>> RequireRoleAsync(HttpRequest request, string[] roles, CancellationToken cancellationToken)
@@ -214,12 +224,7 @@ public class AuthService(AppDbContext dbContext, IConfiguration configuration) :
 
     private async Task<string> CreateUniqueCompanySlugAsync(string companyName, CancellationToken cancellationToken)
     {
-        var baseSlug = new string(companyName
-            .Trim()
-            .ToLowerInvariant()
-            .Select(character => char.IsLetterOrDigit(character) ? character : '-')
-            .ToArray())
-            .Trim('-');
+        var baseSlug = NormalizeSlug(companyName);
 
         if (string.IsNullOrWhiteSpace(baseSlug))
         {
@@ -234,6 +239,16 @@ public class AuthService(AppDbContext dbContext, IConfiguration configuration) :
         }
 
         return slug;
+    }
+
+    private static string NormalizeSlug(string value)
+    {
+        return new string(value
+            .Trim()
+            .ToLowerInvariant()
+            .Select(character => char.IsLetterOrDigit(character) ? character : '-')
+            .ToArray())
+            .Trim('-');
     }
 
     private sealed record AuthTokenPayload(int UserId, int CompanyId, long ExpiresAtUtc);

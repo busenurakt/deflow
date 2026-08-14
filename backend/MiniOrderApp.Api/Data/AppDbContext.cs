@@ -92,7 +92,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany()
                 .HasForeignKey(user => user.CompanyId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasIndex(user => user.Username).IsUnique();
+            entity.HasIndex(user => new { user.CompanyId, user.Username }).IsUnique();
             entity.HasIndex(user => new { user.CompanyId, user.Role });
             entity.Property(user => user.Username).HasMaxLength(80).IsRequired();
             entity.Property(user => user.DisplayName).HasMaxLength(160).IsRequired();

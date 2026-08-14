@@ -115,7 +115,7 @@ public class OrderServiceTests
     }
 
     [Fact]
-    public async Task Register_WhenUsernameAlreadyExists_ReturnsConflict()
+    public async Task Register_AllowsSameUsernameInDifferentCompanies()
     {
         await using var fixture = await TestFixture.CreateAsync();
         var authService = fixture.CreateAuthService();
@@ -143,8 +143,48 @@ public class OrderServiceTests
             CancellationToken.None);
 
         Assert.True(first.Succeeded);
-        Assert.False(second.Succeeded);
-        Assert.Equal(ServiceErrorType.Conflict, second.ErrorType);
+        Assert.True(second.Succeeded);
+        Assert.NotEqual(first.Value!.User.CompanyId, second.Value!.User.CompanyId);
+        Assert.Equal("newuser", first.Value.User.Username);
+        Assert.Equal("newuser", second.Value.User.Username);
+    }
+
+    [Fact]
+    public async Task Login_WhenUsernameExistsInMultipleCompanies_UsesCompanyCode()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var authService = fixture.CreateAuthService();
+
+        await authService.RegisterAsync(
+            new RegisterRequest
+            {
+                Username = "sameuser",
+                Password = "Secret123!",
+                DisplayName = "First User",
+                CompanyName = "First Company"
+            },
+            CancellationToken.None);
+
+        var second = await authService.RegisterAsync(
+            new RegisterRequest
+            {
+                Username = "sameuser",
+                Password = "Secret123!",
+                DisplayName = "Second User",
+                CompanyName = "Second Company"
+            },
+            CancellationToken.None);
+
+        var ambiguous = await authService.LoginAsync(
+            new LoginRequest { Username = "sameuser", Password = "Secret123!" },
+            CancellationToken.None);
+        var resolved = await authService.LoginAsync(
+            new LoginRequest { Username = "sameuser", Password = "Secret123!", CompanySlug = second.Value!.User.CompanySlug },
+            CancellationToken.None);
+
+        Assert.False(ambiguous.Succeeded);
+        Assert.True(resolved.Succeeded);
+        Assert.Equal(second.Value.User.CompanyId, resolved.Value!.User.CompanyId);
     }
 
     [Fact]

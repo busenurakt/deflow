@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace MiniOrderApp.Api.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260814154937_InitialPostgresTenantSchema")]
+    [Migration("20260814162805_InitialPostgresTenantSchema")]
     partial class InitialPostgresTenantSchema
     {
         /// <inheritdoc />
@@ -93,10 +93,10 @@ namespace MiniOrderApp.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Username")
-                        .IsUnique();
-
                     b.HasIndex("CompanyId", "Role");
+
+                    b.HasIndex("CompanyId", "Username")
+                        .IsUnique();
 
                     b.ToTable("AppUsers");
                 });

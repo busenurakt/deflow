@@ -9,6 +9,9 @@ public class LoginRequest
 
     [Required]
     public string Password { get; init; } = string.Empty;
+
+    [MaxLength(80)]
+    public string CompanySlug { get; init; } = string.Empty;
 }
 
 public class RegisterRequest
@@ -37,6 +40,6 @@ public class RegisterRequest
     public string Role { get; init; } = "Sales";
 }
 
-public record UserDto(int Id, int CompanyId, string CompanyName, string Username, string DisplayName, string Role);
+public record UserDto(int Id, int CompanyId, string CompanyName, string CompanySlug, string Username, string DisplayName, string Role);
 
 public record LoginResponse(string Token, UserDto User);

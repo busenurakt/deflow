@@ -52,7 +52,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var orders = await orderService.GetOrdersAsync(auth.Value!.CompanyId, status, cancellationToken);
+        var orders = await orderService.GetOrdersAsync(auth.Value!.CompanyId, status, null, null, cancellationToken);
         return Ok(orders);
     }
 
@@ -77,20 +77,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var orders = await orderService.GetOrdersAsync(auth.Value!.CompanyId, status, cancellationToken);
-        if (from.HasValue)
-        {
-            orders = orders
-                .Where(order => order.CreatedAtUtc.Date >= from.Value.Date)
-                .ToList();
-        }
-
-        if (to.HasValue)
-        {
-            orders = orders
-                .Where(order => order.CreatedAtUtc.Date <= to.Value.Date)
-                .ToList();
-        }
+        var orders = await orderService.GetOrdersAsync(auth.Value!.CompanyId, status, from, to, cancellationToken);
 
         var builder = new StringBuilder();
         builder.AppendLine("Siparis No;Musteri;Tarih;Durum;Toplam Tutar;Toplam Adet");
