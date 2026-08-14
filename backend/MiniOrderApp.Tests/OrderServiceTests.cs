@@ -243,7 +243,7 @@ public class OrderServiceTests
                 Username = "admin",
                 DisplayName = "Test Admin",
                 Role = UserRoles.Admin,
-                PasswordHash = AuthService.HashPassword("TestAdmin123!")
+                PasswordHash = AuthService.HashPassword("TestPassword!42")
             });
             await dbContext.SaveChangesAsync();
 
