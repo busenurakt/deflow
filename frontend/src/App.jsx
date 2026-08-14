@@ -318,7 +318,7 @@ function LoginScreen({ onLogin }) {
         <div className="auth-product-badge">
           <span>
             <strong>deposystem</strong>
-            <small>Orders • Stock • Invoices</small>
+            <small>Stok • Sipariş • Fatura</small>
           </span>
         </div>
 
