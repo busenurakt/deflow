@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api";
-const SESSION_KEY = "mini-order-session";
+const SESSION_KEY = "deflow-session";
 
 const currencyFormatter = new Intl.NumberFormat("tr-TR", {
   style: "currency",
@@ -214,7 +214,7 @@ export default function App() {
             <span className="brand-icon">
               <Sparkles size={18} />
             </span>
-            <span>deposystem</span>
+            <span>deflow</span>
           </div>
           <h1>Satış operasyon paneli</h1>
           <p className="subtitle">
@@ -320,7 +320,7 @@ function LoginScreen({ onLogin }) {
       <div className="auth-showcase">
         <div className="auth-product-badge">
           <span>
-            <strong>deposystem</strong>
+            <strong>deflow</strong>
             <small>Stok • Sipariş • Fatura</small>
           </span>
         </div>
@@ -382,7 +382,7 @@ function LoginScreen({ onLogin }) {
             {mode === "register" && (
               <label className="field">
                 <span>Firma adı</span>
-                <input value={companyName} onChange={(event) => setCompanyName(event.target.value)} autoComplete="organization" minLength={2} placeholder="Örn. DepoSystem Ltd." required />
+                <input value={companyName} onChange={(event) => setCompanyName(event.target.value)} autoComplete="organization" minLength={2} placeholder="Örn. Deflow Ltd." required />
               </label>
             )}
             {mode === "register" && (
@@ -1420,7 +1420,7 @@ function AdminPage({ notify, onDataChanged, session }) {
       });
       if (!response.ok) throw new Error("Yedek indirilemedi.");
       const blob = await response.blob();
-      downloadBlob(blob, "deposystem-backup.json");
+      downloadBlob(blob, "deflow-backup.json");
     } catch (err) {
       notify("error", err.message);
     }

@@ -8,11 +8,11 @@ public class Company
 
     [Required]
     [MaxLength(160)]
-    public string Name { get; set; } = "deposystem";
+    public string Name { get; set; } = "deflow";
 
     [Required]
     [MaxLength(80)]
-    public string Slug { get; set; } = "deposystem";
+    public string Slug { get; set; } = "deflow";
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

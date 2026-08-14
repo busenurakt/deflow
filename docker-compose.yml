@@ -1,20 +1,20 @@
 services:
   postgres:
     image: postgres:16
-    container_name: deposystem-postgres
+    container_name: deflow-postgres
     environment:
-      POSTGRES_DB: deposystem
-      POSTGRES_USER: deposystem
-      POSTGRES_PASSWORD: deposystem123
+      POSTGRES_DB: deflow
+      POSTGRES_USER: deflow
+      POSTGRES_PASSWORD: deflow123
     ports:
       - "5432:5432"
     volumes:
-      - deposystem-postgres-data:/var/lib/postgresql/data
+      - deflow-postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U deposystem -d deposystem"]
+      test: ["CMD-SHELL", "pg_isready -U deflow -d deflow"]
       interval: 10s
       timeout: 5s
       retries: 5
 
 volumes:
-  deposystem-postgres-data:
+  deflow-postgres-data:

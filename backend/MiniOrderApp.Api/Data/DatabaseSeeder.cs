@@ -12,10 +12,10 @@ public static class DatabaseSeeder
             return;
         }
 
-        var company = await dbContext.Companies.SingleOrDefaultAsync(item => item.Slug == "deposystem-demo", cancellationToken);
+        var company = await dbContext.Companies.SingleOrDefaultAsync(item => item.Slug == "deflow-demo", cancellationToken);
         if (company is null)
         {
-            company = new Company { Name = "deposystem", Slug = "deposystem-demo" };
+            company = new Company { Name = "deflow", Slug = "deflow-demo" };
             dbContext.Companies.Add(company);
             await dbContext.SaveChangesAsync(cancellationToken);
         }
@@ -26,10 +26,6 @@ public static class DatabaseSeeder
         if (settings is null)
         {
             dbContext.AppSettings.Add(new AppSettings { CompanyId = company.Id });
-        }
-        else if (settings.CompanyName == "Mini Order App")
-        {
-            settings.CompanyName = "deposystem";
         }
 
         if (!await dbContext.Customers.AnyAsync(customer => customer.CompanyId == company.Id, cancellationToken))

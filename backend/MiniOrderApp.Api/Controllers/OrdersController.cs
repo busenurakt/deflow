@@ -190,7 +190,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
 
         var lines = new List<string>
         {
-            "DEPOSYSTEM FATURA",
+            "DEFLOW FATURA",
             $"Firma: {settings.CompanyName}",
             $"Siparis No: {order.Id}",
             $"Musteri: {order.CustomerName}",

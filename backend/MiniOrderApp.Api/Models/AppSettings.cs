@@ -11,7 +11,7 @@ public class AppSettings
 
     [Required]
     [MaxLength(160)]
-    public string CompanyName { get; set; } = "deposystem";
+    public string CompanyName { get; set; } = "deflow";
 
     [Required]
     [MaxLength(8)]

@@ -81,7 +81,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
 
         var backup = await adminService.CreateBackupAsync(auth.Value!.CompanyId, cancellationToken);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(backup, new JsonSerializerOptions { WriteIndented = true });
-        return File(bytes, "application/json", $"deposystem-backup-{DateTime.UtcNow:yyyyMMddHHmmss}.json");
+        return File(bytes, "application/json", $"deflow-backup-{DateTime.UtcNow:yyyyMMddHHmmss}.json");
     }
 
     private ActionResult<AdminUserDto> ToUserResult(ServiceResult<AdminUserDto> result, bool created = false)

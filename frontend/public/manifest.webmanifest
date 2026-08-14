@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "deposystem",
-  "short_name": "deposystem",
+  "name": "deflow",
+  "short_name": "deflow",
   "description": "Stok, sipariş ve fatura yönetim paneli.",
   "start_url": "/",
   "scope": "/",

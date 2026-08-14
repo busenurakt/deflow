@@ -1,4 +1,4 @@
-const CACHE_NAME = "deposystem-shell-v1";
+const CACHE_NAME = "deflow-shell-v1";
 const APP_SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
