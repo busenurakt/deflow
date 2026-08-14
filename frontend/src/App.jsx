@@ -269,8 +269,8 @@ export default function App() {
 
 function LoginScreen({ onLogin }) {
   const [mode, setMode] = useState("login");
-  const [username, setUsername] = useState("admin");
-  const [password, setPassword] = useState("Admin123!");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [status, setStatus] = useState("idle");
@@ -302,8 +302,8 @@ function LoginScreen({ onLogin }) {
     setMode(nextMode);
     setError("");
     if (nextMode === "login") {
-      setUsername("admin");
-      setPassword("Admin123!");
+      setUsername("");
+      setPassword("");
     } else {
       setUsername("");
       setPassword("");
@@ -408,11 +408,6 @@ function LoginScreen({ onLogin }) {
             </button>
           </form>
 
-          <div className="credential-strip">
-            <span>admin / Admin123!</span>
-            <span>satis / Satis123!</span>
-            <span>depo / Depo123!</span>
-          </div>
         </div>
         </div>
       </div>

@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using MiniOrderApp.Api.Models;
-using MiniOrderApp.Api.Services;
 
 namespace MiniOrderApp.Api.Data;
 
@@ -31,14 +30,6 @@ public static class DatabaseSeeder
         else if (settings.CompanyName == "Mini Order App")
         {
             settings.CompanyName = "deposystem";
-        }
-
-        if (!await dbContext.AppUsers.AnyAsync(user => user.CompanyId == company.Id, cancellationToken))
-        {
-            dbContext.AppUsers.AddRange(
-                new AppUser { CompanyId = company.Id, Username = "admin", DisplayName = "Admin Kullanıcı", Role = UserRoles.Admin, PasswordHash = AuthService.HashPassword("Admin123!") },
-                new AppUser { CompanyId = company.Id, Username = "satis", DisplayName = "Satış Kullanıcısı", Role = UserRoles.Sales, PasswordHash = AuthService.HashPassword("Satis123!") },
-                new AppUser { CompanyId = company.Id, Username = "depo", DisplayName = "Depo Kullanıcısı", Role = UserRoles.Warehouse, PasswordHash = AuthService.HashPassword("Depo123!") });
         }
 
         if (!await dbContext.Customers.AnyAsync(customer => customer.CompanyId == company.Id, cancellationToken))

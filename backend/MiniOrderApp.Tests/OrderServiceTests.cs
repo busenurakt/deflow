@@ -237,6 +237,15 @@ public class OrderServiceTests
             var dbContext = new AppDbContext(options);
             await dbContext.Database.EnsureCreatedAsync();
             await DatabaseSeeder.SeedProductsAsync(dbContext);
+            dbContext.AppUsers.Add(new AppUser
+            {
+                CompanyId = 1,
+                Username = "admin",
+                DisplayName = "Test Admin",
+                Role = UserRoles.Admin,
+                PasswordHash = AuthService.HashPassword("TestAdmin123!")
+            });
+            await dbContext.SaveChangesAsync();
 
             return new TestFixture(connection, dbContext);
         }

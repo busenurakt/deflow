@@ -77,13 +77,9 @@ Swagger:
 http://localhost:5000/swagger
 ```
 
-## Demo Kullanıcılar
+## Demo Kullanım
 
-```text
-admin / Admin123!   -> tüm yönetim yetkileri
-satis / Satis123!   -> müşteri ve sipariş işlemleri
-depo  / Depo123!    -> stok ve sipariş durumu işlemleri
-```
+Development ortamında örnek admin, satış ve depo kullanıcıları seed edilir. Demo erişim bilgilerini uygulama ekranında göstermek yerine teslim notunda ayrıca paylaşmak daha güvenlidir.
 
 Yeni firma hesabı açmak için giriş ekranındaki `Üye ol` sekmesinden firma adı, ad soyad, kullanıcı adı ve şifre girilir. İlk kullanıcı otomatik olarak `Admin` rolüyle oluşturulur.
 

@@ -1391,22 +1391,6 @@ h3 {
   font-weight: 850;
 }
 
-.credential-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.credential-strip span {
-  padding: 7px 9px;
-  color: #43534e;
-  background: #f1f6f3;
-  border: 1px solid #dae5df;
-  border-radius: 7px;
-  font-size: 0.82rem;
-  font-weight: 800;
-}
-
 .toast {
   position: fixed;
   right: 18px;
