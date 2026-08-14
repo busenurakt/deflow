@@ -6,6 +6,9 @@ public class Product
 {
     public int Id { get; set; }
 
+    public int CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
+
     [Required]
     [MaxLength(40)]
     public string StockCode { get; set; } = string.Empty;

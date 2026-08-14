@@ -2,5 +2,5 @@ namespace MiniOrderApp.Api.Services;
 
 public interface IAuditService
 {
-    Task LogAsync(string action, string entityName, string entityId, string actor, string detail, CancellationToken cancellationToken);
+    Task LogAsync(int companyId, string action, string entityName, string entityId, string actor, string detail, CancellationToken cancellationToken);
 }

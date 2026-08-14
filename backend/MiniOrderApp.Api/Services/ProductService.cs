@@ -14,7 +14,7 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
     private const string ProductListCachePrefix = "products:list";
     private const string ProductDetailCachePrefix = "products:detail";
 
-    public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(string? search, string? category, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ProductDto>> GetProductsAsync(int companyId, string? search, string? category, CancellationToken cancellationToken)
     {
         var normalizedSearch = string.IsNullOrWhiteSpace(search)
             ? string.Empty
@@ -22,14 +22,14 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
         var normalizedCategory = string.IsNullOrWhiteSpace(category)
             ? string.Empty
             : category.Trim().ToLowerInvariant();
-        var cacheKey = $"{ProductListCachePrefix}:{normalizedSearch}:{normalizedCategory}";
+        var cacheKey = $"{ProductListCachePrefix}:{companyId}:{normalizedSearch}:{normalizedCategory}";
         ProductCacheKeys.TryAdd(cacheKey, 0);
 
         return await cache.GetOrCreateAsync(cacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = CacheDuration;
 
-            var query = dbContext.Products.AsNoTracking();
+            var query = dbContext.Products.AsNoTracking().Where(product => product.CompanyId == companyId);
             if (!string.IsNullOrWhiteSpace(normalizedSearch))
             {
                 query = query.Where(product =>
@@ -56,19 +56,20 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
         }) ?? [];
     }
 
-    public async Task<IReadOnlyList<string>> GetCategoriesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<string>> GetCategoriesAsync(int companyId, CancellationToken cancellationToken)
     {
         return await dbContext.Products
             .AsNoTracking()
+            .Where(product => product.CompanyId == companyId)
             .Select(product => product.Category)
             .Distinct()
             .OrderBy(category => category)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<ProductDto?> GetProductByIdAsync(int id, CancellationToken cancellationToken)
+    public async Task<ProductDto?> GetProductByIdAsync(int companyId, int id, CancellationToken cancellationToken)
     {
-        var cacheKey = $"{ProductDetailCachePrefix}:{id}";
+        var cacheKey = $"{ProductDetailCachePrefix}:{companyId}:{id}";
         ProductCacheKeys.TryAdd(cacheKey, 0);
 
         return await cache.GetOrCreateAsync(cacheKey, async entry =>
@@ -77,7 +78,7 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
 
             return await dbContext.Products
                 .AsNoTracking()
-                .Where(product => product.Id == id)
+                .Where(product => product.CompanyId == companyId && product.Id == id)
                 .Select(product => new ProductDto(
                     product.Id,
                     product.StockCode,
@@ -90,17 +91,19 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
     }
 
     public async Task<ServiceResult<ProductDto>> CreateProductAsync(
+        int companyId,
         UpsertProductRequest request,
         string actor,
         CancellationToken cancellationToken)
     {
-        if (await dbContext.Products.AnyAsync(product => product.StockCode == request.StockCode.Trim(), cancellationToken))
+        if (await dbContext.Products.AnyAsync(product => product.CompanyId == companyId && product.StockCode == request.StockCode.Trim(), cancellationToken))
         {
             return ServiceResult<ProductDto>.Failure("Stock code already exists.", ServiceErrorType.Conflict);
         }
 
         var product = new Product
         {
+            CompanyId = companyId,
             StockCode = request.StockCode.Trim(),
             Name = request.Name.Trim(),
             Category = request.Category.Trim(),
@@ -110,25 +113,26 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
 
         dbContext.Products.Add(product);
         await dbContext.SaveChangesAsync(cancellationToken);
-        await auditService.LogAsync("ProductCreated", "Product", product.Id.ToString(), actor, product.Name, cancellationToken);
+        await auditService.LogAsync(companyId, "ProductCreated", "Product", product.Id.ToString(), actor, product.Name, cancellationToken);
         ClearProductCache();
 
         return ServiceResult<ProductDto>.Success(MapProduct(product));
     }
 
     public async Task<ServiceResult<ProductDto>> UpdateProductAsync(
+        int companyId,
         int id,
         UpsertProductRequest request,
         string actor,
         CancellationToken cancellationToken)
     {
-        var product = await dbContext.Products.SingleOrDefaultAsync(product => product.Id == id, cancellationToken);
+        var product = await dbContext.Products.SingleOrDefaultAsync(product => product.CompanyId == companyId && product.Id == id, cancellationToken);
         if (product is null)
         {
             return ServiceResult<ProductDto>.Failure("Product not found.", ServiceErrorType.NotFound);
         }
 
-        if (await dbContext.Products.AnyAsync(entry => entry.Id != id && entry.StockCode == request.StockCode.Trim(), cancellationToken))
+        if (await dbContext.Products.AnyAsync(entry => entry.CompanyId == companyId && entry.Id != id && entry.StockCode == request.StockCode.Trim(), cancellationToken))
         {
             return ServiceResult<ProductDto>.Failure("Stock code already exists.", ServiceErrorType.Conflict);
         }
@@ -139,19 +143,20 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
         product.Price = request.Price;
         product.StockQuantity = request.StockQuantity;
         await dbContext.SaveChangesAsync(cancellationToken);
-        await auditService.LogAsync("ProductUpdated", "Product", product.Id.ToString(), actor, product.Name, cancellationToken);
+        await auditService.LogAsync(companyId, "ProductUpdated", "Product", product.Id.ToString(), actor, product.Name, cancellationToken);
         ClearProductCache();
 
         return ServiceResult<ProductDto>.Success(MapProduct(product));
     }
 
     public async Task<ServiceResult<ProductDto>> UpdateProductStockAsync(
+        int companyId,
         int id,
         UpdateProductStockRequest request,
         string actor,
         CancellationToken cancellationToken)
     {
-        var product = await dbContext.Products.SingleOrDefaultAsync(product => product.Id == id, cancellationToken);
+        var product = await dbContext.Products.SingleOrDefaultAsync(product => product.CompanyId == companyId && product.Id == id, cancellationToken);
         if (product is null)
         {
             return ServiceResult<ProductDto>.Failure("Product not found.", ServiceErrorType.NotFound);
@@ -159,21 +164,21 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
 
         product.StockQuantity = request.StockQuantity;
         await dbContext.SaveChangesAsync(cancellationToken);
-        await auditService.LogAsync("StockUpdated", "Product", product.Id.ToString(), actor, request.Reason, cancellationToken);
+        await auditService.LogAsync(companyId, "StockUpdated", "Product", product.Id.ToString(), actor, request.Reason, cancellationToken);
         ClearProductCache();
 
         return ServiceResult<ProductDto>.Success(MapProduct(product));
     }
 
-    public async Task<ServiceResult<bool>> DeleteProductAsync(int id, string actor, CancellationToken cancellationToken)
+    public async Task<ServiceResult<bool>> DeleteProductAsync(int companyId, int id, string actor, CancellationToken cancellationToken)
     {
-        var product = await dbContext.Products.SingleOrDefaultAsync(product => product.Id == id, cancellationToken);
+        var product = await dbContext.Products.SingleOrDefaultAsync(product => product.CompanyId == companyId && product.Id == id, cancellationToken);
         if (product is null)
         {
             return ServiceResult<bool>.Failure("Product not found.", ServiceErrorType.NotFound);
         }
 
-        var hasOrders = await dbContext.OrderItems.AnyAsync(item => item.ProductId == id, cancellationToken);
+        var hasOrders = await dbContext.OrderItems.AnyAsync(item => item.ProductId == id && item.Order.CompanyId == companyId, cancellationToken);
         if (hasOrders)
         {
             return ServiceResult<bool>.Failure("Product has order history and cannot be deleted.", ServiceErrorType.Conflict);
@@ -181,7 +186,7 @@ public class ProductService(AppDbContext dbContext, IMemoryCache cache, IAuditSe
 
         dbContext.Products.Remove(product);
         await dbContext.SaveChangesAsync(cancellationToken);
-        await auditService.LogAsync("ProductDeleted", "Product", id.ToString(), actor, product.Name, cancellationToken);
+        await auditService.LogAsync(companyId, "ProductDeleted", "Product", id.ToString(), actor, product.Name, cancellationToken);
         ClearProductCache();
 
         return ServiceResult<bool>.Success(true);

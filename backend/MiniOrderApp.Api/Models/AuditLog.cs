@@ -6,6 +6,9 @@ public class AuditLog
 {
     public int Id { get; set; }
 
+    public int CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
     [Required]

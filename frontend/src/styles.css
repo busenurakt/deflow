@@ -225,6 +225,16 @@ h3 {
   font-size: 0.72rem;
 }
 
+.session-pill small {
+  max-width: 150px;
+  overflow: hidden;
+  color: #17695d;
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .session-pill button {
   display: inline-grid;
   width: 30px;
@@ -542,7 +552,7 @@ h3 {
 }
 
 .compact-controls {
-  grid-template-columns: minmax(260px, 1fr) minmax(190px, 0.5fr) 150px 150px;
+  grid-template-columns: minmax(260px, 1fr) minmax(190px, 0.5fr) 150px 150px auto;
   margin-bottom: 12px;
 }
 

@@ -15,7 +15,7 @@ public class CustomersController(ICustomerService customerService, IAuthService 
         var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        return Ok(await customerService.GetCustomersAsync(search, cancellationToken));
+        return Ok(await customerService.GetCustomersAsync(auth.Value!.CompanyId, search, cancellationToken));
     }
 
     [HttpPost]
@@ -24,7 +24,7 @@ public class CustomersController(ICustomerService customerService, IAuthService 
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Sales], cancellationToken);
         if (!auth.Succeeded) return ToAuthResult<CustomerDto>(auth);
 
-        var result = await customerService.CreateCustomerAsync(request, auth.Value!.DisplayName, cancellationToken);
+        var result = await customerService.CreateCustomerAsync(auth.Value!.CompanyId, request, auth.Value.DisplayName, cancellationToken);
         return CreatedAtAction(nameof(GetCustomers), new { id = result.Value!.Id }, result.Value);
     }
 
@@ -34,7 +34,7 @@ public class CustomersController(ICustomerService customerService, IAuthService 
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Sales], cancellationToken);
         if (!auth.Succeeded) return ToAuthResult<CustomerDto>(auth);
 
-        var result = await customerService.UpdateCustomerAsync(id, request, auth.Value!.DisplayName, cancellationToken);
+        var result = await customerService.UpdateCustomerAsync(auth.Value!.CompanyId, id, request, auth.Value.DisplayName, cancellationToken);
         return ToResult(result);
     }
 
@@ -44,7 +44,7 @@ public class CustomersController(ICustomerService customerService, IAuthService 
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var result = await customerService.DeleteCustomerAsync(id, auth.Value!.DisplayName, cancellationToken);
+        var result = await customerService.DeleteCustomerAsync(auth.Value!.CompanyId, id, auth.Value.DisplayName, cancellationToken);
         if (result.Succeeded) return NoContent();
         return StatusCode(result.ErrorType == ServiceErrorType.Conflict ? 409 : 404, new ProblemDetails { Detail = result.ErrorMessage });
     }

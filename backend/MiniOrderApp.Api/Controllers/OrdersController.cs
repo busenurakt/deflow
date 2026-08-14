@@ -22,7 +22,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Sales], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var result = await orderService.CreateOrderAsync(request, auth.Value!.DisplayName, cancellationToken);
+        var result = await orderService.CreateOrderAsync(auth.Value!.CompanyId, request, auth.Value.DisplayName, cancellationToken);
         if (!result.Succeeded)
         {
             var status = result.ErrorType switch
@@ -52,7 +52,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var orders = await orderService.GetOrdersAsync(status, cancellationToken);
+        var orders = await orderService.GetOrdersAsync(auth.Value!.CompanyId, status, cancellationToken);
         return Ok(orders);
     }
 
@@ -63,8 +63,52 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var analytics = await orderService.GetAnalyticsAsync(cancellationToken);
+        var analytics = await orderService.GetAnalyticsAsync(auth.Value!.CompanyId, cancellationToken);
         return Ok(analytics);
+    }
+
+    [HttpGet("export.csv")]
+    public async Task<IActionResult> ExportOrdersCsv(
+        [FromQuery] string? status,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        CancellationToken cancellationToken)
+    {
+        var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
+        if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
+
+        var orders = await orderService.GetOrdersAsync(auth.Value!.CompanyId, status, cancellationToken);
+        if (from.HasValue)
+        {
+            orders = orders
+                .Where(order => order.CreatedAtUtc.Date >= from.Value.Date)
+                .ToList();
+        }
+
+        if (to.HasValue)
+        {
+            orders = orders
+                .Where(order => order.CreatedAtUtc.Date <= to.Value.Date)
+                .ToList();
+        }
+
+        var builder = new StringBuilder();
+        builder.AppendLine("Siparis No;Musteri;Tarih;Durum;Toplam Tutar;Toplam Adet");
+        foreach (var order in orders)
+        {
+            builder
+                .Append(EscapeCsv(order.Id.ToString())).Append(';')
+                .Append(EscapeCsv(order.CustomerName)).Append(';')
+                .Append(EscapeCsv(order.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm"))).Append(';')
+                .Append(EscapeCsv(order.Status)).Append(';')
+                .Append(EscapeCsv(order.TotalAmount.ToString("0.00"))).Append(';')
+                .Append(EscapeCsv(order.TotalQuantity.ToString()))
+                .AppendLine();
+        }
+
+        var bom = Encoding.UTF8.GetPreamble();
+        var content = Encoding.UTF8.GetBytes(builder.ToString());
+        return File(bom.Concat(content).ToArray(), "text/csv; charset=utf-8", $"siparis-raporu-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
     }
 
     [HttpGet("{id:int}")]
@@ -75,7 +119,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var order = await orderService.GetOrderByIdAsync(id, cancellationToken);
+        var order = await orderService.GetOrderByIdAsync(auth.Value!.CompanyId, id, cancellationToken);
         if (order is null)
         {
             return NotFound(new ProblemDetails
@@ -102,7 +146,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Warehouse], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var result = await orderService.UpdateOrderStatusAsync(id, request, auth.Value!.DisplayName, cancellationToken);
+        var result = await orderService.UpdateOrderStatusAsync(auth.Value!.CompanyId, id, request, auth.Value.DisplayName, cancellationToken);
         return ToOrderActionResult(result);
     }
 
@@ -114,7 +158,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin, UserRoles.Sales], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var result = await orderService.CancelOrderAsync(id, auth.Value!.DisplayName, cancellationToken);
+        var result = await orderService.CancelOrderAsync(auth.Value!.CompanyId, id, auth.Value.DisplayName, cancellationToken);
         return ToOrderActionResult(result);
     }
 
@@ -126,7 +170,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var result = await orderService.DeleteOrderAsync(id, auth.Value!.DisplayName, cancellationToken);
+        var result = await orderService.DeleteOrderAsync(auth.Value!.CompanyId, id, auth.Value.DisplayName, cancellationToken);
         if (result.Succeeded)
         {
             return NoContent();
@@ -146,13 +190,13 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var order = await orderService.GetOrderByIdAsync(id, cancellationToken);
+        var order = await orderService.GetOrderByIdAsync(auth.Value!.CompanyId, id, cancellationToken);
         if (order is null)
         {
             return NotFound();
         }
 
-        var settings = await adminService.GetSettingsAsync(cancellationToken);
+        var settings = await adminService.GetSettingsAsync(auth.Value.CompanyId, cancellationToken);
         var taxRate = settings.TaxRate / 100m;
         var subtotal = taxRate > 0 ? Math.Round(order.TotalAmount / (1 + taxRate), 2) : order.TotalAmount;
         var tax = order.TotalAmount - subtotal;
@@ -182,6 +226,16 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
     private static string Money(decimal amount, string currencyCode)
     {
         return $"{amount:0.00} {currencyCode}";
+    }
+
+    private static string EscapeCsv(string value)
+    {
+        if (value.Contains('"') || value.Contains(';') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+
+        return value;
     }
 
     private ActionResult<OrderDetailDto> ToOrderActionResult(ServiceResult<OrderDetailDto> result)

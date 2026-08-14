@@ -12,7 +12,18 @@ builder.Services.AddMemoryCache();
 builder.Services.AddCors();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+{
+    var provider = builder.Configuration.GetValue<string>("DatabaseProvider") ?? "PostgreSQL";
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+    if (provider.Equals("SQLite", StringComparison.OrdinalIgnoreCase))
+    {
+        options.UseSqlite(connectionString);
+        return;
+    }
+
+    options.UseNpgsql(connectionString);
+});
 
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
@@ -42,7 +53,9 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
-    await DatabaseSeeder.SeedProductsAsync(db);
+    var includeDemoData = app.Environment.IsDevelopment() &&
+        app.Configuration.GetValue("SeedDemoData", true);
+    await DatabaseSeeder.SeedProductsAsync(db, includeDemoData);
 }
 
 if (app.Environment.IsDevelopment())

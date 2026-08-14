@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using MiniOrderApp.Api.Data;
 using MiniOrderApp.Api.Dtos;
 using MiniOrderApp.Api.Models;
@@ -18,6 +19,7 @@ public class OrderServiceTests
         var service = fixture.CreateOrderService();
 
         var result = await service.CreateOrderAsync(
+            1,
             new CreateOrderRequest
             {
                 CustomerName = "Test Customer",
@@ -42,6 +44,7 @@ public class OrderServiceTests
         var service = fixture.CreateOrderService();
 
         var result = await service.CreateOrderAsync(
+            1,
             new CreateOrderRequest
             {
                 CustomerName = "Example Customer",
@@ -74,6 +77,7 @@ public class OrderServiceTests
         var service = fixture.CreateOrderService();
 
         var created = await service.CreateOrderAsync(
+            1,
             new CreateOrderRequest
             {
                 CustomerName = "Example Customer",
@@ -82,7 +86,7 @@ public class OrderServiceTests
             "test-user",
             CancellationToken.None);
 
-        var cancelled = await service.CancelOrderAsync(created.Value!.Id, "test-user", CancellationToken.None);
+        var cancelled = await service.CancelOrderAsync(1, created.Value!.Id, "test-user", CancellationToken.None);
         var keyboard = await fixture.DbContext.Products.SingleAsync(product => product.Id == 1);
 
         Assert.True(cancelled.Succeeded);
@@ -97,6 +101,7 @@ public class OrderServiceTests
         var productService = fixture.CreateProductService();
 
         var result = await productService.UpdateProductStockAsync(
+            1,
             1,
             new UpdateProductStockRequest { StockQuantity = 44, Reason = "Test stock correction" },
             "test-user",
@@ -121,6 +126,7 @@ public class OrderServiceTests
                 Username = "newuser",
                 Password = "Secret123!",
                 DisplayName = "New User",
+                CompanyName = "New Company",
                 Role = UserRoles.Sales
             },
             CancellationToken.None);
@@ -131,6 +137,7 @@ public class OrderServiceTests
                 Username = "newuser",
                 Password = "Secret123!",
                 DisplayName = "New User",
+                CompanyName = "Other Company",
                 Role = UserRoles.Sales
             },
             CancellationToken.None);
@@ -147,6 +154,7 @@ public class OrderServiceTests
         var adminService = fixture.CreateAdminService();
 
         var result = await adminService.CreateUserAsync(
+            1,
             new CreateUserRequest
             {
                 Username = "admin",
@@ -162,12 +170,43 @@ public class OrderServiceTests
     }
 
     [Fact]
+    public async Task Products_AreScopedByCompany()
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var productService = fixture.CreateProductService();
+        var otherCompany = new Company { Name = "Second Company", Slug = "second-company" };
+        fixture.DbContext.Companies.Add(otherCompany);
+        await fixture.DbContext.SaveChangesAsync();
+
+        var createResult = await productService.CreateProductAsync(
+            otherCompany.Id,
+            new UpsertProductRequest
+            {
+                StockCode = "KB-100",
+                Name = "Second Company Keyboard",
+                Category = "Office",
+                Price = 1000m,
+                StockQuantity = 5
+            },
+            "test-admin",
+            CancellationToken.None);
+
+        var firstCompanyProducts = await productService.GetProductsAsync(1, null, null, CancellationToken.None);
+        var secondCompanyProducts = await productService.GetProductsAsync(otherCompany.Id, null, null, CancellationToken.None);
+
+        Assert.True(createResult.Succeeded);
+        Assert.DoesNotContain(firstCompanyProducts, product => product.Name == "Second Company Keyboard");
+        Assert.Single(secondCompanyProducts);
+        Assert.Equal("Second Company Keyboard", secondCompanyProducts[0].Name);
+    }
+
+    [Fact]
     public async Task DeleteUser_WhenDeletingLastAdmin_ReturnsConflict()
     {
         await using var fixture = await TestFixture.CreateAsync();
         var adminService = fixture.CreateAdminService();
 
-        var result = await adminService.DeleteUserAsync(1, currentUserId: 99, "test-admin", CancellationToken.None);
+        var result = await adminService.DeleteUserAsync(1, 1, currentUserId: 99, "test-admin", CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Equal(ServiceErrorType.Conflict, result.ErrorType);
@@ -220,7 +259,14 @@ public class OrderServiceTests
 
         public AuthService CreateAuthService()
         {
-            return new AuthService(DbContext);
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Auth:TokenSigningKey"] = "test-token-signing-key"
+                })
+                .Build();
+
+            return new AuthService(DbContext, configuration);
         }
 
         public AdminService CreateAdminService()

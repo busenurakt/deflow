@@ -6,6 +6,9 @@ public class AppSettings
 {
     public int Id { get; set; }
 
+    public int CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
+
     [Required]
     [MaxLength(160)]
     public string CompanyName { get; set; } = "deposystem";

@@ -4,8 +4,8 @@ namespace MiniOrderApp.Api.Services;
 
 public interface ICustomerService
 {
-    Task<IReadOnlyList<CustomerDto>> GetCustomersAsync(string? search, CancellationToken cancellationToken);
-    Task<ServiceResult<CustomerDto>> CreateCustomerAsync(UpsertCustomerRequest request, string actor, CancellationToken cancellationToken);
-    Task<ServiceResult<CustomerDto>> UpdateCustomerAsync(int id, UpsertCustomerRequest request, string actor, CancellationToken cancellationToken);
-    Task<ServiceResult<bool>> DeleteCustomerAsync(int id, string actor, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CustomerDto>> GetCustomersAsync(int companyId, string? search, CancellationToken cancellationToken);
+    Task<ServiceResult<CustomerDto>> CreateCustomerAsync(int companyId, UpsertCustomerRequest request, string actor, CancellationToken cancellationToken);
+    Task<ServiceResult<CustomerDto>> UpdateCustomerAsync(int companyId, int id, UpsertCustomerRequest request, string actor, CancellationToken cancellationToken);
+    Task<ServiceResult<bool>> DeleteCustomerAsync(int companyId, int id, string actor, CancellationToken cancellationToken);
 }

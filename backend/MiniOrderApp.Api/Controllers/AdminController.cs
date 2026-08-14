@@ -15,7 +15,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
-        return Ok(await adminService.GetAuditLogsAsync(cancellationToken));
+        return Ok(await adminService.GetAuditLogsAsync(auth.Value!.CompanyId, cancellationToken));
     }
 
     [HttpGet("users")]
@@ -23,7 +23,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
-        return Ok(await adminService.GetUsersAsync(cancellationToken));
+        return Ok(await adminService.GetUsersAsync(auth.Value!.CompanyId, cancellationToken));
     }
 
     [HttpPost("users")]
@@ -32,7 +32,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var result = await adminService.CreateUserAsync(request, auth.Value!.DisplayName, cancellationToken);
+        var result = await adminService.CreateUserAsync(auth.Value!.CompanyId, request, auth.Value.DisplayName, cancellationToken);
         return ToUserResult(result, created: true);
     }
 
@@ -42,7 +42,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var result = await adminService.UpdateUserAsync(id, request, auth.Value!.DisplayName, cancellationToken);
+        var result = await adminService.UpdateUserAsync(auth.Value!.CompanyId, id, request, auth.Value.DisplayName, cancellationToken);
         return ToUserResult(result);
     }
 
@@ -52,7 +52,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var result = await adminService.DeleteUserAsync(id, auth.Value!.Id, auth.Value.DisplayName, cancellationToken);
+        var result = await adminService.DeleteUserAsync(auth.Value!.CompanyId, id, auth.Value.Id, auth.Value.DisplayName, cancellationToken);
         if (result.Succeeded) return NoContent();
         return StatusCode(ToStatusCode(result.ErrorType), new ProblemDetails { Detail = result.ErrorMessage, Status = ToStatusCode(result.ErrorType) });
     }
@@ -62,7 +62,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
     {
         var auth = await authService.RequireRoleAsync(Request, UserRoles.All, cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
-        return Ok(await adminService.GetSettingsAsync(cancellationToken));
+        return Ok(await adminService.GetSettingsAsync(auth.Value!.CompanyId, cancellationToken));
     }
 
     [HttpPut("settings")]
@@ -70,7 +70,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
     {
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
-        return Ok(await adminService.UpdateSettingsAsync(request, auth.Value!.DisplayName, cancellationToken));
+        return Ok(await adminService.UpdateSettingsAsync(auth.Value!.CompanyId, request, auth.Value.DisplayName, cancellationToken));
     }
 
     [HttpGet("backup")]
@@ -79,7 +79,7 @@ public class AdminController(IAdminService adminService, IAuthService authServic
         var auth = await authService.RequireRoleAsync(Request, [UserRoles.Admin], cancellationToken);
         if (!auth.Succeeded) return auth.ErrorType == ServiceErrorType.Unauthorized ? Unauthorized() : StatusCode(StatusCodes.Status403Forbidden);
 
-        var backup = await adminService.CreateBackupAsync(cancellationToken);
+        var backup = await adminService.CreateBackupAsync(auth.Value!.CompanyId, cancellationToken);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(backup, new JsonSerializerOptions { WriteIndented = true });
         return File(bytes, "application/json", $"deposystem-backup-{DateTime.UtcNow:yyyyMMddHHmmss}.json");
     }

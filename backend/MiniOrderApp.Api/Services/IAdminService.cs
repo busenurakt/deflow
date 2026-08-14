@@ -4,12 +4,12 @@ namespace MiniOrderApp.Api.Services;
 
 public interface IAdminService
 {
-    Task<IReadOnlyList<AuditLogDto>> GetAuditLogsAsync(CancellationToken cancellationToken);
-    Task<IReadOnlyList<AdminUserDto>> GetUsersAsync(CancellationToken cancellationToken);
-    Task<ServiceResult<AdminUserDto>> CreateUserAsync(CreateUserRequest request, string actor, CancellationToken cancellationToken);
-    Task<ServiceResult<AdminUserDto>> UpdateUserAsync(int id, UpdateUserRequest request, string actor, CancellationToken cancellationToken);
-    Task<ServiceResult<bool>> DeleteUserAsync(int id, int currentUserId, string actor, CancellationToken cancellationToken);
-    Task<AppSettingsDto> GetSettingsAsync(CancellationToken cancellationToken);
-    Task<AppSettingsDto> UpdateSettingsAsync(AppSettingsDto request, string actor, CancellationToken cancellationToken);
-    Task<BackupDto> CreateBackupAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<AuditLogDto>> GetAuditLogsAsync(int companyId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<AdminUserDto>> GetUsersAsync(int companyId, CancellationToken cancellationToken);
+    Task<ServiceResult<AdminUserDto>> CreateUserAsync(int companyId, CreateUserRequest request, string actor, CancellationToken cancellationToken);
+    Task<ServiceResult<AdminUserDto>> UpdateUserAsync(int companyId, int id, UpdateUserRequest request, string actor, CancellationToken cancellationToken);
+    Task<ServiceResult<bool>> DeleteUserAsync(int companyId, int id, int currentUserId, string actor, CancellationToken cancellationToken);
+    Task<AppSettingsDto> GetSettingsAsync(int companyId, CancellationToken cancellationToken);
+    Task<AppSettingsDto> UpdateSettingsAsync(int companyId, AppSettingsDto request, string actor, CancellationToken cancellationToken);
+    Task<BackupDto> CreateBackupAsync(int companyId, CancellationToken cancellationToken);
 }

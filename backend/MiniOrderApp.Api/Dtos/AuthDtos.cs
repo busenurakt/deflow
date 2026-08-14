@@ -28,10 +28,15 @@ public class RegisterRequest
     [MaxLength(160)]
     public string DisplayName { get; init; } = string.Empty;
 
+    [Required]
+    [MinLength(2)]
+    [MaxLength(160)]
+    public string CompanyName { get; init; } = string.Empty;
+
     [MaxLength(40)]
     public string Role { get; init; } = "Sales";
 }
 
-public record UserDto(int Id, string Username, string DisplayName, string Role);
+public record UserDto(int Id, int CompanyId, string CompanyName, string Username, string DisplayName, string Role);
 
 public record LoginResponse(string Token, UserDto User);

@@ -6,6 +6,9 @@ public class AppUser
 {
     public int Id { get; set; }
 
+    public int CompanyId { get; set; }
+    public Company Company { get; set; } = null!;
+
     [Required]
     [MaxLength(80)]
     public string Username { get; set; } = string.Empty;
@@ -19,6 +22,6 @@ public class AppUser
     public string Role { get; set; } = UserRoles.Sales;
 
     [Required]
-    [MaxLength(128)]
+    [MaxLength(256)]
     public string PasswordHash { get; set; } = string.Empty;
 }

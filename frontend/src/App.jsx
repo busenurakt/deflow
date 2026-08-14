@@ -225,6 +225,7 @@ export default function App() {
         <div className="top-actions">
           <div className="session-pill">
             <UserRound size={16} />
+            <small>{session.user.companyName}</small>
             <span>{session.user.displayName}</span>
             <strong>{session.user.role}</strong>
             <button type="button" onClick={handleLogout} aria-label="Çıkış yap">
@@ -271,7 +272,7 @@ function LoginScreen({ onLogin }) {
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("Admin123!");
   const [displayName, setDisplayName] = useState("");
-  const [role, setRole] = useState("Sales");
+  const [companyName, setCompanyName] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
 
@@ -284,7 +285,7 @@ function LoginScreen({ onLogin }) {
       const path = mode === "login" ? "/auth/login" : "/auth/register";
       const payload = mode === "login"
         ? { username, password }
-        : { username, password, displayName, role };
+        : { username, password, displayName, companyName };
       const data = await fetchJson(path, {
         method: "POST",
         body: JSON.stringify(payload)
@@ -307,7 +308,7 @@ function LoginScreen({ onLogin }) {
       setUsername("");
       setPassword("");
       setDisplayName("");
-      setRole("Sales");
+      setCompanyName("");
     }
   }
 
@@ -370,11 +371,17 @@ function LoginScreen({ onLogin }) {
           </div>
 
           <div>
-            <p className="eyebrow">{mode === "login" ? "Hesap doğrulama" : "Yeni kullanıcı"}</p>
-            <h2>{mode === "login" ? "Yetkili panele giriş" : "Rolünü seç ve devam et"}</h2>
+            <p className="eyebrow">{mode === "login" ? "Hesap doğrulama" : "Firma kurulumu"}</p>
+            <h2>{mode === "login" ? "Yetkili panele giriş" : "Şirket hesabını oluştur"}</h2>
           </div>
 
           <form className="login-form" onSubmit={submit}>
+            {mode === "register" && (
+              <label className="field">
+                <span>Firma adı</span>
+                <input value={companyName} onChange={(event) => setCompanyName(event.target.value)} autoComplete="organization" minLength={2} placeholder="Örn. DepoSystem Ltd." required />
+              </label>
+            )}
             {mode === "register" && (
               <label className="field">
                 <span>Ad soyad</span>
@@ -389,15 +396,6 @@ function LoginScreen({ onLogin }) {
               <span>Şifre</span>
               <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} placeholder="En az 6 karakter" required />
             </label>
-            {mode === "register" && (
-              <label className="field">
-                <span>Hesap rolü</span>
-                <select value={role} onChange={(event) => setRole(event.target.value)}>
-                  <option value="Sales">Satış kullanıcısı</option>
-                  <option value="Warehouse">Depo kullanıcısı</option>
-                </select>
-              </label>
-            )}
             {error && (
               <p className="message error">
                 <AlertTriangle size={17} />
@@ -1126,6 +1124,25 @@ function OrderList({ notify, onDataChanged, session, version }) {
     }
   }
 
+  async function downloadOrdersCsv() {
+    try {
+      const params = new URLSearchParams();
+      if (statusFilter !== "all") params.set("status", statusFilter);
+      if (dateFrom) params.set("from", dateFrom);
+      if (dateTo) params.set("to", dateTo);
+
+      const queryText = params.toString();
+      const response = await fetch(`${API_BASE_URL}/orders/export.csv${queryText ? `?${queryText}` : ""}`, {
+        headers: { Authorization: `Bearer ${readSession()?.token}` }
+      });
+      if (!response.ok) throw new Error("Sipariş raporu indirilemedi.");
+      const blob = await response.blob();
+      downloadBlob(blob, `siparis-raporu-${new Date().toISOString().slice(0, 10)}.csv`);
+    } catch (err) {
+      notify("error", err.message);
+    }
+  }
+
   const orderTotal = filteredOrders.reduce((sum, order) => sum + order.totalAmount, 0);
 
   return (
@@ -1157,6 +1174,10 @@ function OrderList({ notify, onDataChanged, session, version }) {
           </label>
           <input className="date-input" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} aria-label="Başlangıç tarihi" />
           <input className="date-input" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} aria-label="Bitiş tarihi" />
+          <button className="ghost-action" type="button" onClick={downloadOrdersCsv}>
+            <Download size={16} />
+            <span>CSV</span>
+          </button>
         </div>
 
         <StatusBlock status={status} error={error} empty={!filteredOrders.length} emptyText="Bu filtreyle eşleşen sipariş yok." />

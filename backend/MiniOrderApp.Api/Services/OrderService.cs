@@ -11,6 +11,7 @@ public class OrderService(
     IAuditService auditService) : IOrderService
 {
     public async Task<ServiceResult<OrderDetailDto>> CreateOrderAsync(
+        int companyId,
         CreateOrderRequest request,
         string actor,
         CancellationToken cancellationToken)
@@ -43,7 +44,7 @@ public class OrderService(
 
         var productIds = normalizedItems.Select(item => item.ProductId).ToList();
         var products = await dbContext.Products
-            .Where(product => productIds.Contains(product.Id))
+            .Where(product => product.CompanyId == companyId && productIds.Contains(product.Id))
             .ToDictionaryAsync(product => product.Id, cancellationToken);
 
         var missingProductIds = productIds.Except(products.Keys).ToList();
@@ -70,7 +71,7 @@ public class OrderService(
         {
             var customer = await dbContext.Customers
                 .AsNoTracking()
-                .SingleOrDefaultAsync(customer => customer.Id == request.CustomerId.Value, cancellationToken);
+                .SingleOrDefaultAsync(customer => customer.CompanyId == companyId && customer.Id == request.CustomerId.Value, cancellationToken);
             if (customer is null)
             {
                 return ServiceResult<OrderDetailDto>.Failure("Customer not found.", ServiceErrorType.NotFound);
@@ -81,6 +82,7 @@ public class OrderService(
 
         var order = new Order
         {
+            CompanyId = companyId,
             CustomerId = request.CustomerId,
             CustomerName = customerName,
             CreatedAtUtc = DateTime.UtcNow,
@@ -110,14 +112,14 @@ public class OrderService(
         await transaction.CommitAsync(cancellationToken);
 
         productService.ClearProductCache();
-        await auditService.LogAsync("OrderCreated", "Order", order.Id.ToString(), actor, order.CustomerName, cancellationToken);
+        await auditService.LogAsync(companyId, "OrderCreated", "Order", order.Id.ToString(), actor, order.CustomerName, cancellationToken);
 
         return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
     }
 
-    public async Task<IReadOnlyList<OrderSummaryDto>> GetOrdersAsync(string? status, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OrderSummaryDto>> GetOrdersAsync(int companyId, string? status, CancellationToken cancellationToken)
     {
-        var query = dbContext.Orders.AsNoTracking();
+        var query = dbContext.Orders.AsNoTracking().Where(order => order.CompanyId == companyId);
 
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -139,12 +141,12 @@ public class OrderService(
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<OrderDetailDto?> GetOrderByIdAsync(int id, CancellationToken cancellationToken)
+    public async Task<OrderDetailDto?> GetOrderByIdAsync(int companyId, int id, CancellationToken cancellationToken)
     {
         return await dbContext.Orders
             .AsNoTracking()
             .Include(order => order.Items)
-            .Where(order => order.Id == id)
+            .Where(order => order.CompanyId == companyId && order.Id == id)
             .Select(order => new OrderDetailDto(
                 order.Id,
                 order.CustomerId,
@@ -166,6 +168,7 @@ public class OrderService(
     }
 
     public async Task<ServiceResult<OrderDetailDto>> UpdateOrderStatusAsync(
+        int companyId,
         int id,
         UpdateOrderStatusRequest request,
         string actor,
@@ -179,7 +182,7 @@ public class OrderService(
 
         var order = await dbContext.Orders
             .Include(order => order.Items)
-            .SingleOrDefaultAsync(order => order.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(order => order.CompanyId == companyId && order.Id == id, cancellationToken);
 
         if (order is null)
         {
@@ -193,7 +196,7 @@ public class OrderService(
 
         if (requestedStatus == OrderStatuses.Cancelled)
         {
-            return await CancelOrderAsync(id, actor, cancellationToken);
+            return await CancelOrderAsync(companyId, id, actor, cancellationToken);
         }
 
         if (order.Status == OrderStatuses.Cancelled)
@@ -203,18 +206,18 @@ public class OrderService(
 
         order.Status = requestedStatus;
         await dbContext.SaveChangesAsync(cancellationToken);
-        await auditService.LogAsync("OrderStatusUpdated", "Order", order.Id.ToString(), actor, requestedStatus, cancellationToken);
+        await auditService.LogAsync(companyId, "OrderStatusUpdated", "Order", order.Id.ToString(), actor, requestedStatus, cancellationToken);
 
         return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
     }
 
-    public async Task<ServiceResult<OrderDetailDto>> CancelOrderAsync(int id, string actor, CancellationToken cancellationToken)
+    public async Task<ServiceResult<OrderDetailDto>> CancelOrderAsync(int companyId, int id, string actor, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         var order = await dbContext.Orders
             .Include(order => order.Items)
-            .SingleOrDefaultAsync(order => order.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(order => order.CompanyId == companyId && order.Id == id, cancellationToken);
 
         if (order is null)
         {
@@ -228,7 +231,7 @@ public class OrderService(
 
         var productIds = order.Items.Select(item => item.ProductId).ToList();
         var products = await dbContext.Products
-            .Where(product => productIds.Contains(product.Id))
+            .Where(product => product.CompanyId == companyId && productIds.Contains(product.Id))
             .ToDictionaryAsync(product => product.Id, cancellationToken);
 
         foreach (var item in order.Items)
@@ -244,18 +247,18 @@ public class OrderService(
         await transaction.CommitAsync(cancellationToken);
 
         productService.ClearProductCache();
-        await auditService.LogAsync("OrderCancelled", "Order", order.Id.ToString(), actor, order.CustomerName, cancellationToken);
+        await auditService.LogAsync(companyId, "OrderCancelled", "Order", order.Id.ToString(), actor, order.CustomerName, cancellationToken);
 
         return ServiceResult<OrderDetailDto>.Success(MapOrderDetail(order));
     }
 
-    public async Task<ServiceResult<bool>> DeleteOrderAsync(int id, string actor, CancellationToken cancellationToken)
+    public async Task<ServiceResult<bool>> DeleteOrderAsync(int companyId, int id, string actor, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         var order = await dbContext.Orders
             .Include(order => order.Items)
-            .SingleOrDefaultAsync(order => order.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(order => order.CompanyId == companyId && order.Id == id, cancellationToken);
 
         if (order is null)
         {
@@ -266,7 +269,7 @@ public class OrderService(
         {
             var productIds = order.Items.Select(item => item.ProductId).ToList();
             var products = await dbContext.Products
-                .Where(product => productIds.Contains(product.Id))
+                .Where(product => product.CompanyId == companyId && productIds.Contains(product.Id))
                 .ToDictionaryAsync(product => product.Id, cancellationToken);
 
             foreach (var item in order.Items)
@@ -283,17 +286,17 @@ public class OrderService(
         await transaction.CommitAsync(cancellationToken);
 
         productService.ClearProductCache();
-        await auditService.LogAsync("OrderDeleted", "Order", id.ToString(), actor, order.CustomerName, cancellationToken);
+        await auditService.LogAsync(companyId, "OrderDeleted", "Order", id.ToString(), actor, order.CustomerName, cancellationToken);
 
         return ServiceResult<bool>.Success(true);
     }
 
-    public async Task<OrderAnalyticsDto> GetAnalyticsAsync(CancellationToken cancellationToken)
+    public async Task<OrderAnalyticsDto> GetAnalyticsAsync(int companyId, CancellationToken cancellationToken)
     {
         var activeOrders = await dbContext.Orders
             .AsNoTracking()
             .Include(order => order.Items)
-            .Where(order => order.Status != OrderStatuses.Cancelled)
+            .Where(order => order.CompanyId == companyId && order.Status != OrderStatuses.Cancelled)
             .OrderByDescending(order => order.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
