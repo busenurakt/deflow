@@ -34,6 +34,7 @@ import {
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api";
 const API_BASE_URL = configuredApiBaseUrl.replace(/\/$/, "");
 const SESSION_KEY = "deflow-session";
+const AUTH_EXPIRED_EVENT = "deflow-auth-expired";
 
 const currencyFormatter = new Intl.NumberFormat("tr-TR", {
   style: "currency",
@@ -93,6 +94,25 @@ function readSession() {
   }
 }
 
+function clearSavedSession() {
+  localStorage.removeItem(SESSION_KEY);
+}
+
+function notifyAuthExpired() {
+  clearSavedSession();
+  window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+}
+
+function isExpiredSession(response) {
+  return response.status === 401 && Boolean(readSession()?.token);
+}
+
+function throwIfExpiredSession(response) {
+  if (!isExpiredSession(response)) return;
+  notifyAuthExpired();
+  throw new Error("Oturum gecersiz kaldi. Lutfen tekrar giris yapin.");
+}
+
 async function fetchJson(path, options = {}) {
   const session = readSession();
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -105,6 +125,7 @@ async function fetchJson(path, options = {}) {
   });
 
   if (!response.ok) {
+    throwIfExpiredSession(response);
     const problem = await response.json().catch(() => null);
     throw new Error(getProblemMessage(problem));
   }
@@ -204,10 +225,21 @@ export default function App() {
   }
 
   function handleLogout() {
-    localStorage.removeItem(SESSION_KEY);
+    clearSavedSession();
     setSession(null);
     navigateToTab("products");
   }
+
+  useEffect(() => {
+    function handleExpiredSession() {
+      setSession(null);
+      navigateToTab("products");
+      showToast("error", "Oturum temizlendi. LÃ¼tfen tekrar giriÅŸ yapÄ±n.");
+    }
+
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleExpiredSession);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpiredSession);
+  }, []);
 
   function handleOrderCreated() {
     refreshData();
@@ -1137,6 +1169,7 @@ function OrderList({ notify, onDataChanged, session, version }) {
       const response = await fetch(`${API_BASE_URL}/orders/${orderId}/invoice`, {
         headers: { Authorization: `Bearer ${readSession()?.token}` }
       });
+      throwIfExpiredSession(response);
       if (!response.ok) throw new Error("Fatura indirilemedi.");
       const blob = await response.blob();
       downloadBlob(blob, `siparis-${orderId}-fatura.pdf`);
@@ -1156,6 +1189,7 @@ function OrderList({ notify, onDataChanged, session, version }) {
       const response = await fetch(`${API_BASE_URL}/orders/export.csv${queryText ? `?${queryText}` : ""}`, {
         headers: { Authorization: `Bearer ${readSession()?.token}` }
       });
+      throwIfExpiredSession(response);
       if (!response.ok) throw new Error("Sipariş raporu indirilemedi.");
       const blob = await response.blob();
       downloadBlob(blob, `siparis-raporu-${new Date().toISOString().slice(0, 10)}.csv`);
@@ -1435,6 +1469,7 @@ function AdminPage({ notify, onDataChanged, session }) {
       const response = await fetch(`${API_BASE_URL}/admin/backup`, {
         headers: { Authorization: `Bearer ${readSession()?.token}` }
       });
+      throwIfExpiredSession(response);
       if (!response.ok) throw new Error("Yedek indirilemedi.");
       const blob = await response.blob();
       downloadBlob(blob, "deflow-backup.json");
