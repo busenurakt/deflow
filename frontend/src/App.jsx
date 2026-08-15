@@ -12,7 +12,6 @@ import {
   Package,
   PackagePlus,
   PackageSearch,
-  Pencil,
   Plus,
   ReceiptText,
   RefreshCw,
@@ -23,6 +22,7 @@ import {
   ShoppingCart,
   SlidersHorizontal,
   Sparkles,
+  SquarePen,
   Tags,
   Trash2,
   UserPlus,
@@ -1695,7 +1695,7 @@ function CompactList({ items, primary, secondary, onEdit, onDelete, canDelete })
           </span>
           <div>
             <button className="icon-action" type="button" onClick={() => onEdit(item)} aria-label="Düzenle">
-              <Pencil size={15} />
+              <SquarePen size={15} />
             </button>
             <button className="icon-action danger" type="button" onClick={() => onDelete(item.id)} disabled={!canDelete} aria-label="Sil">
               <Trash2 size={15} />
