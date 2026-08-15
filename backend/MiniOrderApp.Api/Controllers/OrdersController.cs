@@ -87,7 +87,7 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
             builder
                 .Append(EscapeCsv(order.Id.ToString())).Append(';')
                 .Append(EscapeCsv(order.CustomerName)).Append(';')
-                .Append(EscapeCsv(order.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm"))).Append(';')
+                .Append(EscapeCsv($"{order.CreatedAtUtc:yyyy-MM-dd HH:mm} UTC")).Append(';')
                 .Append(EscapeCsv(order.Status)).Append(';')
                 .Append(EscapeCsv(order.TotalAmount.ToString("0.00"))).Append(';')
                 .Append(EscapeCsv(order.TotalQuantity.ToString()))
