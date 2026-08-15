@@ -85,8 +85,15 @@ h3 {
 
 .login-shell {
   display: grid;
+  width: 100%;
   min-height: 100vh;
+  margin: 0;
+  padding: 0;
   place-items: center;
+  background:
+    radial-gradient(circle at 12% 18%, rgb(255 218 101 / 24%), transparent 28%),
+    radial-gradient(circle at 86% 72%, rgb(90 200 170 / 22%), transparent 30%),
+    linear-gradient(135deg, #eff6f1 0%, #f8f4ea 100%);
 }
 
 .topbar,
@@ -1076,25 +1083,28 @@ h3 {
 
 .auth-stage {
   display: grid;
-  width: min(980px, 100%);
+  width: 100%;
+  min-height: 100vh;
+  padding: 0;
   align-items: stretch;
 }
 
 .auth-showcase {
   position: relative;
   display: grid;
-  min-height: 590px;
+  min-height: 100vh;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 28px;
   overflow: hidden;
-  padding: 38px;
+  padding: clamp(28px, 4vw, 56px);
   color: #ffffff;
   background:
-    linear-gradient(160deg, rgb(14 82 74 / 94%) 0%, rgb(16 111 96 / 88%) 48%, rgb(43 52 46 / 92%) 100%),
-    radial-gradient(circle at 72% 18%, rgb(244 201 94 / 55%), transparent 33%);
-  border: 1px solid rgb(255 255 255 / 24%);
-  border-radius: 8px;
-  box-shadow: 0 24px 70px rgb(19 36 32 / 18%);
+    radial-gradient(circle at 18% 22%, rgb(255 224 138 / 24%), transparent 24%),
+    radial-gradient(circle at 82% 10%, rgb(126 224 195 / 22%), transparent 28%),
+    linear-gradient(160deg, #0d4f47 0%, #157665 50%, #25312d 100%);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   animation: enter-up 360ms ease both;
 }
 
@@ -1211,25 +1221,29 @@ h3 {
 
 .auth-content {
   display: grid;
-  grid-template-columns: minmax(330px, 0.92fr) minmax(380px, 0.78fr);
-  gap: 22px;
+  grid-template-columns: minmax(390px, 1fr) minmax(380px, 460px);
+  gap: clamp(28px, 5vw, 86px);
   align-items: center;
+  justify-content: center;
   width: 100%;
+  min-width: 0;
+  max-width: 1180px;
+  margin: 0 auto;
 }
 
 .auth-visual {
   position: relative;
   display: grid;
   width: 100%;
-  min-height: 360px;
-  max-width: 450px;
+  min-height: min(520px, 58vh);
+  max-width: 620px;
   place-items: center;
-  justify-self: end;
+  justify-self: center;
 }
 
 .motion-orbit {
   position: relative;
-  width: 285px;
+  width: clamp(285px, 34vw, 430px);
   aspect-ratio: 1;
 }
 
@@ -1380,11 +1394,13 @@ h3 {
 .login-panel {
   display: grid;
   align-content: start;
-  width: min(430px, 100%);
+  width: calc(100vw - 36px);
+  max-width: 460px;
+  min-width: 0;
   gap: 16px;
-  padding: 24px;
-  justify-self: start;
-  background: rgb(248 252 249 / 76%);
+  padding: clamp(22px, 3vw, 32px);
+  justify-self: center;
+  background: rgb(248 252 249 / 82%);
   border-color: rgb(255 255 255 / 42%);
   box-shadow: 0 24px 70px rgb(11 35 30 / 26%);
   backdrop-filter: blur(18px);
@@ -1576,7 +1592,7 @@ h3 {
   }
 
   .auth-showcase {
-    min-height: 420px;
+    min-height: 100vh;
   }
 
   .auth-content {
@@ -1598,16 +1614,35 @@ h3 {
 }
 
 @media (max-width: 620px) {
-  .app-shell,
-  .login-shell {
+  .app-shell {
     width: min(100% - 20px, 1240px);
     padding-top: 10px;
   }
 
+  .login-shell {
+    width: 100%;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
   .topbar,
-  .login-panel,
+  .login-panel {
+    padding: 18px;
+  }
+
   .auth-showcase {
     padding: 18px;
+  }
+
+  .auth-content {
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .login-panel {
+    width: calc(100vw - 36px);
+    max-width: calc(100vw - 36px);
   }
 
   .auth-product-badge {
