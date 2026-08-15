@@ -234,42 +234,47 @@ internal static class SimplePdf
 
         content.AppendLine("0.07 0.44 0.38 RG");
         content.AppendLine("0.07 0.44 0.38 rg");
-        content.AppendLine("48 758 499 1.4 re f");
-        content.AppendLine("48 676 499 1 re f");
-        content.AppendLine("48 310 499 1 re f");
-        content.AppendLine("0.94 0.98 0.96 rg");
-        content.AppendLine("48 690 499 44 re f");
-        content.AppendLine("48 578 499 28 re f");
-        content.AppendLine("0.86 0.91 0.88 RG");
-        content.AppendLine("48 578 499 128 re S");
-        content.AppendLine("48 336 499 242 re S");
-        content.AppendLine("48 188 245 94 re S");
-        content.AppendLine("302 188 245 94 re S");
+        content.AppendLine("48 754 499 2 re f");
+        content.AppendLine("48 652 499 1 re f");
+        content.AppendLine("48 348 499 1 re f");
+        content.AppendLine("0.90 0.96 0.93 rg");
+        content.AppendLine("48 684 236 52 re f");
+        content.AppendLine("312 684 235 52 re f");
+        content.AppendLine("48 600 499 28 re f");
+        content.AppendLine("0.84 0.90 0.87 RG");
+        content.AppendLine("48 684 236 52 re S");
+        content.AppendLine("312 684 235 52 re S");
+        content.AppendLine("48 582 499 46 re S");
+        content.AppendLine("48 404 499 224 re S");
+        content.AppendLine("48 188 300 94 re S");
+        content.AppendLine("365 188 182 94 re S");
 
-        AddText(content, 48, 790, 24, "deflow", bold: true, green: true);
-        AddText(content, 48, 770, 10, "Stok - Siparis - Fatura", green: true);
-        AddText(content, 392, 790, 20, "FATURA", bold: true);
-        AddText(content, 392, 770, 10, $"Siparis No: #{order.Id}");
+        content.AppendLine("0.76 0.91 0.84 rg");
+        content.AppendLine("48 778 34 34 re f");
+        AddText(content, 92, 792, 24, "deflow", bold: true, green: true);
+        AddText(content, 92, 773, 10, "Stok - Siparis - Fatura", green: true);
+        AddText(content, 402, 792, 22, "FATURA", bold: true);
+        AddText(content, 402, 771, 10, $"Siparis No: #{order.Id}");
 
-        AddText(content, 64, 716, 11, "Firma", bold: true, green: true);
-        AddText(content, 64, 699, 13, settings.CompanyName, bold: true);
-        AddText(content, 324, 716, 11, "Musteri", bold: true, green: true);
-        AddText(content, 324, 699, 13, order.CustomerName, bold: true);
+        AddText(content, 64, 720, 10, "Firma", bold: true, green: true);
+        AddText(content, 64, 700, 13, settings.CompanyName, bold: true, maxLength: 26);
+        AddText(content, 328, 720, 10, "Musteri", bold: true, green: true);
+        AddText(content, 328, 700, 13, order.CustomerName, bold: true, maxLength: 26);
 
-        AddText(content, 64, 656, 10, "Tarih");
-        AddText(content, 64, 639, 12, $"{order.CreatedAtUtc:yyyy-MM-dd HH:mm}");
-        AddText(content, 224, 656, 10, "Durum");
-        AddText(content, 224, 639, 12, order.Status);
-        AddText(content, 384, 656, 10, "Para Birimi");
-        AddText(content, 384, 639, 12, settings.CurrencyCode);
+        AddText(content, 64, 640, 9, "Tarih");
+        AddText(content, 64, 622, 11, $"{order.CreatedAtUtc:yyyy-MM-dd HH:mm}");
+        AddText(content, 244, 640, 9, "Durum");
+        AddText(content, 244, 622, 11, order.Status);
+        AddText(content, 410, 640, 9, "Para Birimi");
+        AddText(content, 410, 622, 11, settings.CurrencyCode);
 
-        AddText(content, 64, 588, 10, "Stok Kodu", bold: true);
-        AddText(content, 146, 588, 10, "Urun", bold: true);
-        AddText(content, 344, 588, 10, "Adet", bold: true);
-        AddText(content, 400, 588, 10, "Birim", bold: true);
-        AddText(content, 486, 588, 10, "Tutar", bold: true);
+        AddText(content, 64, 610, 9, "Stok Kodu", bold: true);
+        AddText(content, 146, 610, 9, "Urun", bold: true);
+        AddText(content, 344, 610, 9, "Adet", bold: true);
+        AddText(content, 400, 610, 9, "Birim", bold: true);
+        AddText(content, 486, 610, 9, "Tutar", bold: true);
 
-        var y = 554;
+        var y = 570;
         foreach (var item in order.Items.Take(10))
         {
             AddText(content, 64, y, 10, item.ProductStockCode);
@@ -287,17 +292,19 @@ internal static class SimplePdf
         }
 
         AddText(content, 64, 256, 11, "Not", bold: true, green: true);
-        AddText(content, 64, 238, 10, "Bu belge deflow tarafindan otomatik uretilmistir.");
-        AddText(content, 64, 221, 10, "Vergi ve resmi fatura bilgileri firma ayarlarina gore duzenlenmelidir.");
+        AddText(content, 64, 238, 9, "Bu belge deflow tarafindan otomatik uretilmistir.", maxLength: 48);
+        AddText(content, 64, 222, 9, "Resmi fatura alanlari firma ayarlarina gore duzenlenir.", maxLength: 48);
 
-        AddText(content, 326, 256, 10, "Ara Toplam");
-        AddText(content, 454, 256, 10, Money(subtotal, settings.CurrencyCode), bold: true);
-        AddText(content, 326, 232, 10, $"KDV (%{settings.TaxRate:0.##})");
-        AddText(content, 454, 232, 10, Money(tax, settings.CurrencyCode), bold: true);
-        AddText(content, 326, 204, 12, "Genel Toplam", bold: true, green: true);
-        AddText(content, 454, 204, 12, Money(order.TotalAmount, settings.CurrencyCode), bold: true, green: true);
+        AddText(content, 386, 256, 9, "Ara Toplam");
+        AddText(content, 476, 256, 9, Money(subtotal, settings.CurrencyCode), bold: true);
+        AddText(content, 386, 234, 9, $"KDV (%{settings.TaxRate:0.##})");
+        AddText(content, 476, 234, 9, Money(tax, settings.CurrencyCode), bold: true);
+        content.AppendLine("0.90 0.96 0.93 rg");
+        content.AppendLine("382 199 148 24 re f");
+        AddText(content, 386, 207, 11, "Genel Toplam", bold: true, green: true);
+        AddText(content, 476, 207, 11, Money(order.TotalAmount, settings.CurrencyCode), bold: true, green: true);
 
-        AddText(content, 48, 132, 9, "deflow demo invoice - generated by MiniOrderApp.Api");
+        AddText(content, 48, 138, 8, "deflow demo invoice - generated by MiniOrderApp.Api");
 
         var stream = content.ToString();
         var objects = new[]
