@@ -234,7 +234,7 @@ export default function App() {
     function handleExpiredSession() {
       setSession(null);
       navigateToTab("products");
-      showToast("error", "Oturum temizlendi. LÃ¼tfen tekrar giriÅŸ yapÄ±n.");
+      showToast("error", "Oturum temizlendi. Lütfen tekrar giriş yapın.");
     }
 
     window.addEventListener(AUTH_EXPIRED_EVENT, handleExpiredSession);
