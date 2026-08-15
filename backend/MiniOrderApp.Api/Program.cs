@@ -5,6 +5,12 @@ using MiniOrderApp.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -49,10 +55,33 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 
 var app = builder.Build();
 
+if (app.Environment.IsProduction())
+{
+    var tokenSigningKey = app.Configuration["Auth:TokenSigningKey"];
+    if (string.IsNullOrWhiteSpace(tokenSigningKey) ||
+        tokenSigningKey.Contains("development-only", StringComparison.OrdinalIgnoreCase) ||
+        tokenSigningKey.Length < 32)
+    {
+        throw new InvalidOperationException("Production requires a strong Auth__TokenSigningKey environment variable.");
+    }
+
+    var productionConnectionString = app.Configuration.GetConnectionString("DefaultConnection");
+    if (string.IsNullOrWhiteSpace(productionConnectionString) ||
+        productionConnectionString.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException("Production requires a remote PostgreSQL ConnectionStrings__DefaultConnection value.");
+    }
+}
+
 using (var scope = app.Services.CreateScope())
 {
+    var applyMigrations = app.Configuration.GetValue("ApplyMigrationsOnStartup", true);
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
+    if (applyMigrations)
+    {
+        db.Database.Migrate();
+    }
+
     var includeDemoData = app.Environment.IsDevelopment() &&
         app.Configuration.GetValue("SeedDemoData", true);
     await DatabaseSeeder.SeedProductsAsync(db, includeDemoData);
@@ -64,11 +93,34 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+var allowedOrigins = app.Configuration
+    .GetSection("Frontend:AllowedOrigins")
+    .Get<string[]>()?
+    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .ToArray() ?? [];
+
+if (allowedOrigins.Length == 0)
+{
+    allowedOrigins =
+    [
+        "http://localhost:5173",
+        "https://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://127.0.0.1:5173"
+    ];
+}
+
 app.UseCors(policy => policy
     .AllowAnyHeader()
     .AllowAnyMethod()
-    .WithOrigins("http://localhost:5173", "https://localhost:5173", "http://127.0.0.1:5173", "https://127.0.0.1:5173"));
+    .WithOrigins(allowedOrigins));
 
+app.MapGet("/health", () => Results.Ok(new
+{
+    status = "healthy",
+    service = "deflow-api",
+    checkedAtUtc = DateTimeOffset.UtcNow
+}));
 app.MapControllers();
 app.Run();
 

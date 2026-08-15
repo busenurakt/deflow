@@ -30,7 +30,8 @@ import {
   X
 } from "lucide-react";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api";
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api";
+const API_BASE_URL = configuredApiBaseUrl.replace(/\/$/, "");
 const SESSION_KEY = "deflow-session";
 
 const currencyFormatter = new Intl.NumberFormat("tr-TR", {
@@ -1743,7 +1744,18 @@ function StatusBlock({ status, error, empty, emptyText }) {
     );
   }
 
-  if (empty) return <p className="muted empty-text">{emptyText}</p>;
+  if (empty) {
+    return (
+      <div className="empty-state">
+        <span>
+          <PackageSearch size={20} />
+        </span>
+        <strong>Kayıt bulunamadı</strong>
+        <p>{emptyText}</p>
+      </div>
+    );
+  }
+
   return null;
 }
 

@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: deflow-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/MiniOrderApp.Api/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: DatabaseProvider
+        value: PostgreSQL
+      - key: ApplyMigrationsOnStartup
+        value: true
+      - key: SeedDemoData
+        value: false
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: Auth__TokenSigningKey
+        generateValue: true
+      - key: Frontend__AllowedOrigins__0
+        sync: false

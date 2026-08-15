@@ -2,6 +2,13 @@
 
 deflow; ürün, stok, müşteri, sipariş, fatura, rapor ve yönetim işlemlerini tek panelde toplayan ASP.NET Core + React tabanlı mini ticari yönetim uygulamasıdır.
 
+## Canlı Demo
+
+Canlı demo yayınlandıktan sonra linkler bu bölüme eklenmelidir:
+
+- Frontend: `https://your-vercel-app.vercel.app`
+- Backend health: `https://your-render-api.onrender.com/health`
+
 ## Özellikler
 
 - Firma bazlı çoklu kullanım: her kayıt olan kullanıcı kendi şirket hesabını açar
@@ -21,10 +28,10 @@ deflow; ürün, stok, müşteri, sipariş, fatura, rapor ve yönetim işlemlerin
 - Günlük satış, çok satan ürünler, tamamlanma oranı ve özet dashboard metrikleri
 - Firma ayarları, audit log ve JSON yedek indirme
 - PostgreSQL migration + development demo seed data
+- Health check endpoint: `GET /health`
 - xUnit business testleri
 
-> Not: Demo ürün ve müşteri verileri sadece `Development` ortamında `SeedDemoData=true` iken eklenir. Production için `SeedDemoData=false` ayarı hazırdır.
-> Production ortamında `ConnectionStrings__DefaultConnection` ve `Auth__TokenSigningKey` değerleri ortam değişkeni olarak verilmelidir.
+> Demo ürün ve müşteri verileri sadece `Development` ortamında `SeedDemoData=true` iken eklenir. Production için `SeedDemoData=false` ayarı hazırdır.
 
 ## Teknolojiler
 
@@ -34,9 +41,9 @@ deflow; ürün, stok, müşteri, sipariş, fatura, rapor ve yönetim işlemlerin
 - Cache: IMemoryCache
 - Frontend: React + Vite
 - Test: xUnit, EF Core SQLite in-memory
-- Dev DB: Docker Compose + PostgreSQL 16
+- Deploy hedefi: Vercel frontend, Render backend, Neon PostgreSQL
 
-## Kurulum
+## Lokal Kurulum
 
 Gereksinimler:
 
@@ -79,6 +86,63 @@ Swagger:
 http://localhost:5000/swagger
 ```
 
+## Canlıya Alma
+
+Önerilen ücretsiz demo mimarisi:
+
+```text
+Vercel frontend -> Render backend -> Neon PostgreSQL
+```
+
+### 1. Neon PostgreSQL
+
+1. Neon hesabı aç.
+2. Yeni PostgreSQL project oluştur.
+3. Connection string değerini kopyala.
+4. Render backend environment değişkeninde `ConnectionStrings__DefaultConnection` olarak kullan.
+
+### 2. Render Backend
+
+Render'da GitHub reposunu bağla ve blueprint olarak `render.yaml` dosyasını kullan.
+
+Backend environment değişkenleri:
+
+```text
+ASPNETCORE_ENVIRONMENT=Production
+DatabaseProvider=PostgreSQL
+ApplyMigrationsOnStartup=true
+SeedDemoData=false
+ConnectionStrings__DefaultConnection=Neon connection string
+Auth__TokenSigningKey=uzun-rastgele-secret
+Frontend__AllowedOrigins__0=https://your-vercel-app.vercel.app
+```
+
+İlk deploy sonrası health kontrolü:
+
+```text
+https://your-render-api.onrender.com/health
+```
+
+### 3. Vercel Frontend
+
+Vercel'de aynı GitHub reposunu bağla.
+
+Project ayarları:
+
+```text
+Root Directory: frontend
+Build Command: npm run build
+Output Directory: dist
+```
+
+Frontend environment değişkeni:
+
+```text
+VITE_API_BASE_URL=https://your-render-api.onrender.com/api
+```
+
+Vercel URL'i belli olduktan sonra aynı URL'i Render'daki `Frontend__AllowedOrigins__0` değişkenine yazıp backend'i yeniden deploy et.
+
 ## Demo Kullanım
 
 Yeni firma hesabı açmak için giriş ekranındaki `Üye ol` sekmesinden firma adı, ad soyad, kullanıcı adı ve şifre girilir. İlk kullanıcı otomatik olarak `Admin` rolüyle oluşturulur.
@@ -94,6 +158,7 @@ npm --prefix frontend run build
 
 ## Temel API Endpointleri
 
+- `GET /health`
 - `POST /api/auth/login`
 - `POST /api/auth/register`
 - `GET /api/auth/me`

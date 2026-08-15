@@ -883,6 +883,40 @@ h3 {
   background: #ffe9e7;
 }
 
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 30px 18px;
+  color: #52645e;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 96%), rgb(246 250 247 / 96%)),
+    radial-gradient(circle at 50% 0%, rgb(244 182 58 / 14%), transparent 36%);
+  border: 1px dashed #c8d8d1;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.empty-state span {
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  color: #0f6a5d;
+  background: #e7f6ef;
+  border-radius: 8px;
+}
+
+.empty-state strong {
+  color: #17211f;
+  font-size: 1rem;
+}
+
+.empty-state p {
+  max-width: 420px;
+  margin-bottom: 0;
+}
+
 .orders-shell {
   display: grid;
 }
