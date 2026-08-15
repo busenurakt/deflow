@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using MiniOrderApp.Api.Dtos;
 using MiniOrderApp.Api.Models;
 using MiniOrderApp.Api.Services;
+using System.Globalization;
 using System.Text;
 
 namespace MiniOrderApp.Api.Controllers;
@@ -188,31 +189,8 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
         var subtotal = taxRate > 0 ? Math.Round(order.TotalAmount / (1 + taxRate), 2) : order.TotalAmount;
         var tax = order.TotalAmount - subtotal;
 
-        var lines = new List<string>
-        {
-            "DEFLOW FATURA",
-            $"Firma: {settings.CompanyName}",
-            $"Siparis No: {order.Id}",
-            $"Musteri: {order.CustomerName}",
-            $"Tarih: {order.CreatedAtUtc:yyyy-MM-dd HH:mm}",
-            $"Durum: {order.Status}",
-            $"Para Birimi: {settings.CurrencyCode}",
-            "--------------------------------"
-        };
-
-        lines.AddRange(order.Items.Select(item => $"{item.ProductStockCode} | {item.ProductName} | {item.Quantity} x {Money(item.UnitPrice, settings.CurrencyCode)} = {Money(item.LineTotal, settings.CurrencyCode)}"));
-        lines.Add("--------------------------------");
-        lines.Add($"Ara Toplam: {Money(subtotal, settings.CurrencyCode)}");
-        lines.Add($"KDV (%{settings.TaxRate:0.##}): {Money(tax, settings.CurrencyCode)}");
-        lines.Add($"Genel Toplam: {Money(order.TotalAmount, settings.CurrencyCode)}");
-
-        var bytes = SimplePdf.Create(string.Join("\n", lines));
+        var bytes = SimplePdf.CreateInvoice(order, settings, subtotal, tax);
         return File(bytes, "application/pdf", $"siparis-{order.Id}-fatura.pdf");
-    }
-
-    private static string Money(decimal amount, string currencyCode)
-    {
-        return $"{amount:0.00} {currencyCode}";
     }
 
     private static string EscapeCsv(string value)
@@ -250,22 +228,85 @@ public class OrdersController(IOrderService orderService, IAuthService authServi
 
 internal static class SimplePdf
 {
-    public static byte[] Create(string text)
+    public static byte[] CreateInvoice(OrderDetailDto order, AppSettingsDto settings, decimal subtotal, decimal tax)
     {
-        var safeText = text
-            .Replace("\\", "\\\\")
-            .Replace("(", "\\(")
-            .Replace(")", "\\)")
-            .Replace("\r", string.Empty)
-            .Replace("\n", ") Tj T* (");
+        var content = new StringBuilder();
 
-        var stream = $"BT /F1 12 Tf 48 780 Td ({safeText}) Tj ET";
+        content.AppendLine("0.07 0.44 0.38 RG");
+        content.AppendLine("0.07 0.44 0.38 rg");
+        content.AppendLine("48 758 499 1.4 re f");
+        content.AppendLine("48 676 499 1 re f");
+        content.AppendLine("48 310 499 1 re f");
+        content.AppendLine("0.94 0.98 0.96 rg");
+        content.AppendLine("48 690 499 44 re f");
+        content.AppendLine("48 578 499 28 re f");
+        content.AppendLine("0.86 0.91 0.88 RG");
+        content.AppendLine("48 578 499 128 re S");
+        content.AppendLine("48 336 499 242 re S");
+        content.AppendLine("48 188 245 94 re S");
+        content.AppendLine("302 188 245 94 re S");
+
+        AddText(content, 48, 790, 24, "deflow", bold: true, green: true);
+        AddText(content, 48, 770, 10, "Stok - Siparis - Fatura", green: true);
+        AddText(content, 392, 790, 20, "FATURA", bold: true);
+        AddText(content, 392, 770, 10, $"Siparis No: #{order.Id}");
+
+        AddText(content, 64, 716, 11, "Firma", bold: true, green: true);
+        AddText(content, 64, 699, 13, settings.CompanyName, bold: true);
+        AddText(content, 324, 716, 11, "Musteri", bold: true, green: true);
+        AddText(content, 324, 699, 13, order.CustomerName, bold: true);
+
+        AddText(content, 64, 656, 10, "Tarih");
+        AddText(content, 64, 639, 12, $"{order.CreatedAtUtc:yyyy-MM-dd HH:mm}");
+        AddText(content, 224, 656, 10, "Durum");
+        AddText(content, 224, 639, 12, order.Status);
+        AddText(content, 384, 656, 10, "Para Birimi");
+        AddText(content, 384, 639, 12, settings.CurrencyCode);
+
+        AddText(content, 64, 588, 10, "Stok Kodu", bold: true);
+        AddText(content, 146, 588, 10, "Urun", bold: true);
+        AddText(content, 344, 588, 10, "Adet", bold: true);
+        AddText(content, 400, 588, 10, "Birim", bold: true);
+        AddText(content, 486, 588, 10, "Tutar", bold: true);
+
+        var y = 554;
+        foreach (var item in order.Items.Take(10))
+        {
+            AddText(content, 64, y, 10, item.ProductStockCode);
+            AddText(content, 146, y, 10, item.ProductName, bold: true, maxLength: 32);
+            AddText(content, 344, y, 10, item.Quantity.ToString(CultureInfo.InvariantCulture));
+            AddText(content, 400, y, 10, Money(item.UnitPrice, settings.CurrencyCode));
+            AddText(content, 486, y, 10, Money(item.LineTotal, settings.CurrencyCode), bold: true);
+            content.AppendLine($"48 {y - 12} 499 0.5 re f");
+            y -= 30;
+        }
+
+        if (order.Items.Count > 10)
+        {
+            AddText(content, 64, y, 10, $"{order.Items.Count - 10} ek kalem toplam tutara dahildir.");
+        }
+
+        AddText(content, 64, 256, 11, "Not", bold: true, green: true);
+        AddText(content, 64, 238, 10, "Bu belge deflow tarafindan otomatik uretilmistir.");
+        AddText(content, 64, 221, 10, "Vergi ve resmi fatura bilgileri firma ayarlarina gore duzenlenmelidir.");
+
+        AddText(content, 326, 256, 10, "Ara Toplam");
+        AddText(content, 454, 256, 10, Money(subtotal, settings.CurrencyCode), bold: true);
+        AddText(content, 326, 232, 10, $"KDV (%{settings.TaxRate:0.##})");
+        AddText(content, 454, 232, 10, Money(tax, settings.CurrencyCode), bold: true);
+        AddText(content, 326, 204, 12, "Genel Toplam", bold: true, green: true);
+        AddText(content, 454, 204, 12, Money(order.TotalAmount, settings.CurrencyCode), bold: true, green: true);
+
+        AddText(content, 48, 132, 9, "deflow demo invoice - generated by MiniOrderApp.Api");
+
+        var stream = content.ToString();
         var objects = new[]
         {
             "<< /Type /Catalog /Pages 2 0 R >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
             $"<< /Length {Encoding.ASCII.GetByteCount(stream)} >>\nstream\n{stream}\nendstream"
         };
 
@@ -278,13 +319,69 @@ internal static class SimplePdf
         }
 
         var xrefOffset = Encoding.ASCII.GetByteCount(builder.ToString());
-        builder.Append("xref\n0 6\n0000000000 65535 f \n");
+        builder.Append("xref\n0 7\n0000000000 65535 f \n");
         foreach (var offset in offsets.Skip(1))
         {
             builder.Append(offset.ToString("D10")).Append(" 00000 n \n");
         }
 
-        builder.Append("trailer << /Size 6 /Root 1 0 R >>\nstartxref\n").Append(xrefOffset).Append("\n%%EOF");
+        builder.Append("trailer << /Size 7 /Root 1 0 R >>\nstartxref\n").Append(xrefOffset).Append("\n%%EOF");
         return Encoding.ASCII.GetBytes(builder.ToString());
+    }
+
+    private static void AddText(StringBuilder content, decimal x, decimal y, int size, string text, bool bold = false, bool green = false, int maxLength = 80)
+    {
+        var value = NormalizeText(text);
+        if (value.Length > maxLength)
+        {
+            value = value[..Math.Max(0, maxLength - 3)] + "...";
+        }
+
+        content.AppendLine(green ? "0.07 0.44 0.38 rg" : "0.09 0.13 0.12 rg");
+        content
+            .Append("BT ")
+            .Append(bold ? "/F2 " : "/F1 ")
+            .Append(size.ToString(CultureInfo.InvariantCulture))
+            .Append(" Tf ")
+            .Append(x.ToString(CultureInfo.InvariantCulture))
+            .Append(' ')
+            .Append(y.ToString(CultureInfo.InvariantCulture))
+            .Append(" Td (")
+            .Append(EscapePdf(value))
+            .AppendLine(") Tj ET");
+    }
+
+    private static string EscapePdf(string value)
+    {
+        return value
+            .Replace("\\", "\\\\")
+            .Replace("(", "\\(")
+            .Replace(")", "\\)")
+            .Replace("\r", string.Empty)
+            .Replace("\n", " ");
+    }
+
+    private static string NormalizeText(string value)
+    {
+        var normalized = value
+            .Replace('ı', 'i')
+            .Replace('İ', 'I')
+            .Replace('ğ', 'g')
+            .Replace('Ğ', 'G')
+            .Replace('ü', 'u')
+            .Replace('Ü', 'U')
+            .Replace('ş', 's')
+            .Replace('Ş', 'S')
+            .Replace('ö', 'o')
+            .Replace('Ö', 'O')
+            .Replace('ç', 'c')
+            .Replace('Ç', 'C');
+
+        return new string(normalized.Select(character => character <= 127 ? character : '?').ToArray());
+    }
+
+    private static string Money(decimal amount, string currencyCode)
+    {
+        return $"{amount:0.00} {currencyCode}";
     }
 }
