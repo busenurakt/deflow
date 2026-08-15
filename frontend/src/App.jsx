@@ -12,6 +12,7 @@ import {
   Package,
   PackagePlus,
   PackageSearch,
+  Pencil,
   Plus,
   ReceiptText,
   RefreshCw,
@@ -105,10 +106,25 @@ async function fetchJson(path, options = {}) {
 
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
-    throw new Error(problem?.detail || problem?.title || "İstek tamamlanamadı.");
+    throw new Error(getProblemMessage(problem));
   }
 
   return response.status === 204 ? null : response.json();
+}
+
+function getProblemMessage(problem) {
+  if (!problem) return "İstek tamamlanamadı.";
+
+  const validationMessages = problem.errors
+    ? Object.entries(problem.errors)
+        .flatMap(([field, messages]) => (Array.isArray(messages) ? messages.map((message) => `${field}: ${message}`) : []))
+    : [];
+
+  if (validationMessages.length > 0) {
+    return validationMessages.join(" ");
+  }
+
+  return problem.detail || problem.title || "İstek tamamlanamadı.";
 }
 
 function can(user, roles) {
@@ -1529,7 +1545,7 @@ function AdminPage({ notify, onDataChanged, session }) {
                 <option key={role} value={role}>{role}</option>
               ))}
             </select>
-            <input type="password" value={userForm.password} onChange={(event) => setUserForm({ ...userForm, password: event.target.value })} placeholder={editingUserId ? "Yeni şifre (opsiyonel)" : "Geçici şifre"} required={!editingUserId} />
+            <input type="password" minLength={editingUserId ? undefined : 6} value={userForm.password} onChange={(event) => setUserForm({ ...userForm, password: event.target.value })} placeholder={editingUserId ? "Yeni şifre (opsiyonel, min. 6)" : "Geçici şifre (min. 6)"} required={!editingUserId} />
           </FormGrid>
           <div className="form-actions">
             <button className="primary-action" type="submit" disabled={!isAdmin}>
@@ -1679,7 +1695,7 @@ function CompactList({ items, primary, secondary, onEdit, onDelete, canDelete })
           </span>
           <div>
             <button className="icon-action" type="button" onClick={() => onEdit(item)} aria-label="Düzenle">
-              <Save size={15} />
+              <Pencil size={15} />
             </button>
             <button className="icon-action danger" type="button" onClick={() => onDelete(item.id)} disabled={!canDelete} aria-label="Sil">
               <Trash2 size={15} />
