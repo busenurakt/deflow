@@ -32,22 +32,36 @@ public class AuthService(AppDbContext dbContext, IConfiguration configuration) :
             .Where(user => user.Username.ToLower() == username)
             .ToListAsync(cancellationToken);
 
+        AppUser? user;
         if (!string.IsNullOrWhiteSpace(companySlug))
         {
             users = users
                 .Where(user => user.Company.Slug == companySlug)
                 .ToList();
-        }
-        else if (users.Count > 1)
-        {
-            return ServiceResult<LoginResponse>.Failure("Bu kullanıcı adı birden fazla firmada var. Firma kodunu girmen gerekiyor.", ServiceErrorType.Validation);
-        }
 
-        var user = users.SingleOrDefault();
-
-        if (user is null || !VerifyPassword(request.Password, user.PasswordHash))
+            user = users.SingleOrDefault();
+            if (user is null || !VerifyPassword(request.Password, user.PasswordHash))
+            {
+                return ServiceResult<LoginResponse>.Failure("Kullanıcı adı, firma kodu veya şifre hatalı.", ServiceErrorType.Validation);
+            }
+        }
+        else
         {
-            return ServiceResult<LoginResponse>.Failure("Kullanıcı adı veya şifre hatalı.", ServiceErrorType.Validation);
+            var matchingUsers = users
+                .Where(user => VerifyPassword(request.Password, user.PasswordHash))
+                .ToList();
+
+            if (matchingUsers.Count == 0)
+            {
+                return ServiceResult<LoginResponse>.Failure("Kullanıcı adı veya şifre hatalı.", ServiceErrorType.Validation);
+            }
+
+            if (matchingUsers.Count > 1)
+            {
+                return ServiceResult<LoginResponse>.Failure("Bu kullanıcı adı ve şifre birden fazla firmada var. Firma kodunu girmen gerekiyor.", ServiceErrorType.Validation);
+            }
+
+            user = matchingUsers[0];
         }
 
         if (!user.PasswordHash.StartsWith("PBKDF2$", StringComparison.Ordinal))
