@@ -4,10 +4,8 @@ deflow; ürün, stok, müşteri, sipariş, fatura, rapor ve yönetim işlemlerin
 
 ## Canlı Demo
 
-Canlı demo yayınlandıktan sonra linkler bu bölüme eklenmelidir:
-
-- Frontend: `https://your-vercel-app.vercel.app`
-- Backend health: `https://your-render-api.onrender.com/health`
+- Frontend: https://deflow-six.vercel.app
+- Backend health: https://deflow-api.onrender.com/health
 
 ## Özellikler
 
@@ -114,13 +112,13 @@ ApplyMigrationsOnStartup=true
 SeedDemoData=false
 ConnectionStrings__DefaultConnection=Neon connection string
 Auth__TokenSigningKey=uzun-rastgele-secret
-Frontend__AllowedOrigins__0=https://your-vercel-app.vercel.app
+Frontend__AllowedOrigins__0=https://deflow-six.vercel.app
 ```
 
 İlk deploy sonrası health kontrolü:
 
 ```text
-https://your-render-api.onrender.com/health
+https://deflow-api.onrender.com/health
 ```
 
 ### 3. Vercel Frontend
@@ -138,7 +136,7 @@ Output Directory: dist
 Frontend environment değişkeni:
 
 ```text
-VITE_API_BASE_URL=https://your-render-api.onrender.com/api
+VITE_API_BASE_URL=https://deflow-api.onrender.com/api
 ```
 
 Vercel URL'i belli olduktan sonra aynı URL'i Render'daki `Frontend__AllowedOrigins__0` değişkenine yazıp backend'i yeniden deploy et.
