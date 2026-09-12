@@ -325,11 +325,15 @@ function LoginScreen({ onLogin }) {
   const [companyName, setCompanyName] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
+  const [wakingUp, setWakingUp] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
     setStatus("loading");
     setError("");
+    setWakingUp(false);
+
+    const wakeTimer = setTimeout(() => setWakingUp(true), 4000);
 
     try {
       const path = mode === "login" ? "/auth/login" : "/auth/register";
@@ -344,6 +348,8 @@ function LoginScreen({ onLogin }) {
     } catch (err) {
       setError(err.message);
     } finally {
+      clearTimeout(wakeTimer);
+      setWakingUp(false);
       setStatus("idle");
     }
   }
@@ -458,6 +464,12 @@ function LoginScreen({ onLogin }) {
               <p className="message error">
                 <AlertTriangle size={17} />
                 <span>{error}</span>
+              </p>
+            )}
+            {wakingUp && status === "loading" && (
+              <p className="message hint">
+                <Sparkles size={17} />
+                <span>Sunucu bir süredir kullanılmadığı için uyanıyor, bu ilk seferde 30-60 saniye sürebilir...</span>
               </p>
             )}
             <button className="primary-action wide" type="submit" disabled={status === "loading"}>

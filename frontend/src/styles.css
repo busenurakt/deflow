@@ -890,6 +890,12 @@ h3 {
   background: #ffe9e7;
 }
 
+.message.hint {
+  color: #8a5600;
+  background: #fff1d4;
+  font-size: 0.85rem;
+}
+
 .empty-state {
   display: grid;
   justify-items: center;
